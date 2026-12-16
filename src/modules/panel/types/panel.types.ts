@@ -27,7 +27,6 @@ export interface UpdatePanelStatusResponse {
 
 export interface PanelTabDefinition {
   status: PanelStatus
-  hint: string
   emptyTitle: string
   emptyHint: string
 }
@@ -36,19 +35,16 @@ export interface PanelTabDefinition {
 export const PANEL_TABS: readonly PanelTabDefinition[] = [
   {
     status: 'Not Required',
-    hint: 'Swipe any card to move it to Invite',
     emptyTitle: 'Nothing marked Not Required',
     emptyHint: 'Cards you set aside as Not Required will show up here.',
   },
   {
     status: 'Pending',
-    hint: 'Swipe right for Invite, swipe left for Not Required',
     emptyTitle: 'No pending panels',
     emptyHint: 'New requests waiting for a decision will show up here.',
   },
   {
     status: 'Invite',
-    hint: 'Swipe any card to move it to Not Required',
     emptyTitle: 'No invites yet',
     emptyHint: 'Cards you invite from Pending or Not Required will show up here.',
   },

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { cn } from '@/lib/utils'
 import { PanelTabs } from '@/modules/panel/components'
@@ -26,11 +26,8 @@ function PanelBoardContent() {
 
       <header className="mb-6 flex animate-fade-down items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-9">
-            Panel Review
-          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Swipe a card or use its buttons to move it to another list.
+            Swipe a card to move it to another list.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -52,23 +49,6 @@ function PanelBoardContent() {
       </header>
 
       <PanelTabs />
-
-      <p className="mt-8 flex animate-fade-in flex-wrap items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-        <span>Tip: focus a card and press</span>
-        <kbd
-          aria-label="Left arrow"
-          className="inline-flex h-5 items-center justify-center rounded-md border border-border bg-card px-1.5 text-foreground shadow-sm"
-        >
-          <ArrowLeft className="size-3" aria-hidden="true" />
-        </kbd>
-        <kbd
-          aria-label="Right arrow"
-          className="inline-flex h-5 items-center justify-center rounded-md border border-border bg-card px-1.5 text-foreground shadow-sm"
-        >
-          <ArrowRight className="size-3" aria-hidden="true" />
-        </kbd>
-        <span>to move it.</span>
-      </p>
     </main>
   )
 }

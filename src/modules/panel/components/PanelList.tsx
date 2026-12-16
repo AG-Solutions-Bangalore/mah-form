@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Inbox, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Inbox, RefreshCw, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -65,11 +65,6 @@ export function PanelList({ status }: { status: PanelStatus }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex min-h-6 items-center gap-1.5 px-1 text-xs leading-snug text-muted-foreground">
-        <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
-        <p>{tab?.hint}</p>
-      </div>
-
       {listError && list.length > 0 && (
         <div
           role="status"
@@ -88,7 +83,7 @@ export function PanelList({ status }: { status: PanelStatus }) {
 
       {isInitialLoading ? (
         <div
-          className="space-y-3"
+          className="space-y-2 sm:space-y-3"
           aria-label={`Loading ${status} panels`}
           aria-busy="true"
         >
@@ -155,7 +150,7 @@ export function PanelList({ status }: { status: PanelStatus }) {
           </p>
         </div>
       ) : (
-        <ul className="space-y-3" aria-label={`${status} panels`}>
+        <ul className="space-y-2 sm:space-y-3" aria-label={`${status} panels`}>
           {list.map((item, index) => (
             <SwipeableCard
               key={String(item.id)}
@@ -169,14 +164,7 @@ export function PanelList({ status }: { status: PanelStatus }) {
               rightTarget={rightTarget}
               onSwipe={(direction) => handleSwipe(item, direction)}
             >
-              {(swipe) => (
-                <PanelCard
-                  item={item}
-                  leftTarget={leftTarget}
-                  rightTarget={rightTarget}
-                  onMove={swipe}
-                />
-              )}
+              <PanelCard item={item} />
             </SwipeableCard>
           ))}
         </ul>
