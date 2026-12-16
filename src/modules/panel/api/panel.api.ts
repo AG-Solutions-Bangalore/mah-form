@@ -186,15 +186,6 @@ const NAME_KEYS = [
   'username',
 ]
 
-const EMAIL_KEYS = [
-  'email',
-  'email_id',
-  'emailId',
-  'email_address',
-  'emailAddress',
-  'mail',
-]
-
 const MOBILE_KEYS = [
   'mobile',
   'mobile_no',
@@ -216,16 +207,7 @@ const MOBILE_KEYS = [
   'whatsapp',
 ]
 
-const MOBILE_ALT_KEYS = [
-  'mobile_2',
-  'mobile2',
-  'alternate_mobile',
-  'alternateMobile',
-  'phone_2',
-  'phone2',
-]
-
-const DATE_KEYS = ['created_at', 'createdAt', 'date', 'submitted_at', 'submittedAt']
+const REF_KEYS = ['ref', 'reference', 'ref_name', 'refName']
 
 /** Maps legacy/alternate status spellings from the API to the UI status. */
 function parseApiStatus(value: unknown): PanelStatus | undefined {
@@ -254,24 +236,31 @@ function normalizePanelItem(
     toPanelId(raw._id) ??
     index + 1
 
-  const email = pickText(raw, EMAIL_KEYS)
-  const firstName = pickText(raw, ['first_name', 'firstName'])
-  const lastName = pickText(raw, ['last_name', 'lastName'])
-  const combinedName = [firstName, lastName].filter(Boolean).join(' ')
+  const rawName = pickText(raw, NAME_KEYS)
+  let firstName = pickText(raw, ['first_name', 'firstName'])
+  let lastName = pickText(raw, ['last_name', 'lastName'])
+
+  // APIs that only send one name: first word becomes the first name.
+  if (!firstName && rawName) {
+    const [head, ...tail] = rawName.split(/\s+/)
+    firstName = head
+    if (!lastName && tail.length > 0) lastName = tail.join(' ')
+  }
+
+  const safeFirstName = firstName || `Panel #${String(id)}`
   const name =
-    pickText(raw, NAME_KEYS) ||
-    combinedName ||
-    email ||
-    `Panel #${String(id)}`
+    [firstName, lastName].filter(Boolean).join(' ') ||
+    rawName ||
+    safeFirstName
 
   return {
     id,
+    firstName: safeFirstName,
+    lastName,
+    ref: pickText(raw, REF_KEYS),
     name,
-    email,
     mobile: pickText(raw, MOBILE_KEYS),
-    mobileAlt: pickText(raw, MOBILE_ALT_KEYS),
     status: parseApiStatus(raw.status) ?? fallbackStatus,
-    createdAt: pickText(raw, DATE_KEYS),
   }
 }
 

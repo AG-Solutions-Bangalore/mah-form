@@ -1,10 +1,11 @@
+import { useEffect, useMemo, useState } from 'react'
 import { Inbox, RefreshCw, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { runViewTransition } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { usePanelBoard } from '@/modules/panel/hooks'
+import { usePanelBoard, useWindowVirtualList } from '@/modules/panel/hooks'
 import {
   PANEL_TABS,
   getSwipeTarget,
@@ -14,6 +15,14 @@ import {
 } from '@/modules/panel/types'
 import { PanelCard } from './PanelCard'
 import { SwipeableCard } from './SwipeableCard'
+
+/** Matches the list row gap used by the virtualizer (mobile/desktop average). */
+const ROW_GAP_PX = 10
+/** Row height assumed before a card has been measured. */
+const ESTIMATED_ROW_HEIGHT_PX = 100
+/** How long the first-visible cards keep the entrance animation enabled. */
+const ENTRANCE_DURATION_MS = 700
+const ENTRANCE_ROW_COUNT = 8
 
 function viewTransitionName(id: PanelItem['id']): string {
   return `panel-card-${String(id).replace(/[^a-zA-Z0-9_-]/g, '-')}`
@@ -25,10 +34,36 @@ export function PanelList({ status }: { status: PanelStatus }) {
     usePanelBoard()
 
   const tab = PANEL_TABS.find((definition) => definition.status === status)
-  const list = items.filter((item) => item.status === status)
+  const list = useMemo(
+    () => items.filter((item) => item.status === status),
+    [items, status],
+  )
   const leftTarget = getSwipeTarget(status, 'left')
   const rightTarget = getSwipeTarget(status, 'right')
   const listError = listErrors[status]
+
+  // Only the cards near the viewport are mounted; without this, a list of
+  // 300+ (or 8000) swipeable cards makes the whole page hang.
+  const keys = useMemo(() => list.map((item) => String(item.id)), [list])
+  const { listRef, range, totalSize, offsetOf, getRowRef } =
+    useWindowVirtualList({
+      keys,
+      estimateSize: ESTIMATED_ROW_HEIGHT_PX,
+      gap: ROW_GAP_PX,
+    })
+
+  // Entrance animation plays for the first rows of a freshly opened tab;
+  // cards mounted later while scrolling appear instantly.
+  const [entranceEnabled, setEntranceEnabled] = useState(true)
+  const hasItems = list.length > 0
+  useEffect(() => {
+    if (isInitialLoading || !hasItems) return
+    const timer = window.setTimeout(
+      () => setEntranceEnabled(false),
+      ENTRANCE_DURATION_MS,
+    )
+    return () => window.clearTimeout(timer)
+  }, [isInitialLoading, hasItems])
 
   const handleSwipe = (item: PanelItem, direction: SwipeDirection) => {
     const from = item.status
@@ -45,7 +80,7 @@ export function PanelList({ status }: { status: PanelStatus }) {
 
     void pending.then((result) => {
       if (!result.ok) return
-      const firstName = item.name.split(/\s+/)[0] ?? item.name
+      const firstName = item.firstName
       toast.success(`${firstName} moved to ${to}`, {
         description:
           listErrors[to] !== undefined
@@ -64,7 +99,7 @@ export function PanelList({ status }: { status: PanelStatus }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {listError && list.length > 0 && (
         <div
           role="status"
@@ -83,27 +118,24 @@ export function PanelList({ status }: { status: PanelStatus }) {
 
       {isInitialLoading ? (
         <div
-          className="space-y-2 sm:space-y-3"
+          className="space-y-2.5"
           aria-label={`Loading ${status} panels`}
           aria-busy="true"
         >
-          {[0, 1, 2].map((key) => (
+          {[0, 1, 2, 3, 4].map((key) => (
             <div
               key={key}
-              className="animate-card-in rounded-2xl border border-border bg-card p-4 shadow-sm"
-              style={{ animationDelay: `${key * 70}ms` }}
+              className="animate-card-in rounded-2xl border border-border bg-card px-3 py-2.5 shadow-sm sm:px-4 sm:py-3"
+              style={{ animationDelay: `${key * 60}ms` }}
             >
-              <div className="flex items-center gap-3.5">
-                <Skeleton className="size-11 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3.5 w-2/5" />
-                  <Skeleton className="h-3 w-1/5" />
-                </div>
-                <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="h-4 w-2/5" />
+              <div className="mt-2 grid grid-cols-2 gap-3">
+                <Skeleton className="h-3 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
               </div>
-              <div className="mt-4 space-y-2">
-                <Skeleton className="h-3 w-3/5" />
-                <Skeleton className="h-3 w-2/5" />
+              <div className="mt-2.5 flex items-center gap-1.5">
+                <Skeleton className="size-3 rounded-full" />
+                <Skeleton className="h-3 w-1/2" />
               </div>
             </div>
           ))}
@@ -150,23 +182,41 @@ export function PanelList({ status }: { status: PanelStatus }) {
           </p>
         </div>
       ) : (
-        <ul className="space-y-2 sm:space-y-3" aria-label={`${status} panels`}>
-          {list.map((item, index) => (
-            <SwipeableCard
-              key={String(item.id)}
-              className="animate-card-in"
-              style={{
-                animationDelay: `${Math.min(index, 6) * 45}ms`,
-                viewTransitionName: viewTransitionName(item.id),
-              }}
-              ariaLabel={`${item.name}, status ${status}`}
-              leftTarget={leftTarget}
-              rightTarget={rightTarget}
-              onSwipe={(direction) => handleSwipe(item, direction)}
-            >
-              <PanelCard item={item} />
-            </SwipeableCard>
-          ))}
+        <ul
+          ref={listRef}
+          className="relative"
+          style={{ height: totalSize }}
+          aria-label={`${status} panels`}
+        >
+          {list.slice(range.start, range.end).map((item, offset) => {
+            const index = range.start + offset
+            const key = keys[index] as string
+            const animateEntrance =
+              entranceEnabled && index < ENTRANCE_ROW_COUNT
+            return (
+              <SwipeableCard
+                key={key}
+                rowRef={getRowRef(key)}
+                className={animateEntrance ? 'animate-card-in' : undefined}
+                style={{
+                  position: 'absolute',
+                  top: offsetOf(index),
+                  left: 0,
+                  right: 0,
+                  viewTransitionName: viewTransitionName(item.id),
+                  animationDelay: animateEntrance
+                    ? `${index * 45}ms`
+                    : undefined,
+                }}
+                ariaLabel={`${item.name}, status ${status}`}
+                leftTarget={leftTarget}
+                rightTarget={rightTarget}
+                onSwipe={(direction) => handleSwipe(item, direction)}
+              >
+                <PanelCard item={item} />
+              </SwipeableCard>
+            )
+          })}
         </ul>
       )}
     </div>

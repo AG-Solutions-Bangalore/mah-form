@@ -18,13 +18,13 @@ function PanelBoardContent() {
   const { isInitialLoading, isRefreshing, refresh } = usePanelBoard()
 
   return (
-    <main className="relative mx-auto min-h-dvh w-full max-w-xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
+    <main className="relative mx-auto min-h-dvh w-full max-w-xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-80 bg-[radial-gradient(60%_100%_at_50%_0%,hsl(var(--primary)/0.06),transparent_70%)]"
       />
 
-      <header className="mb-6 flex animate-fade-down items-start justify-between gap-3">
+      <header className="mb-4 flex animate-fade-down items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="mt-1 text-sm text-muted-foreground">
             Swipe a card to move it to another list.

@@ -12,13 +12,16 @@ export type PanelId = string | number
 /** Normalized panel record used by the UI. */
 export interface PanelItem {
   id: PanelId
+  /** First name, or the full name when the API only sends one name field. */
+  firstName: string
+  lastName?: string
+  /** Reference shown next to the last name. */
+  ref?: string
+  /** Full name (`firstName` + `lastName`), used for labels and toasts. */
   name: string
-  email?: string
+  /** Comma-separated phone numbers as delivered by the API. */
   mobile?: string
-  /** Secondary phone number (the API exposes mobile_1 / mobile_2). */
-  mobileAlt?: string
   status: PanelStatus
-  createdAt?: string
 }
 
 export interface UpdatePanelStatusResponse {
