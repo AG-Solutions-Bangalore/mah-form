@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
@@ -6,23 +6,85 @@ import { usePanelBoard } from '@/modules/panel/hooks'
 import {
   DEFAULT_PANEL_STATUS,
   PANEL_TABS,
+  isPanelStatus,
   type PanelStatus,
 } from '@/modules/panel/types'
 import { countByStatus } from '@/modules/panel/utils/panelBoard'
 import { PanelList } from './PanelList'
 import { STATUS_META } from './statusMeta'
 
-/** Three status tabs; Pending is active on first load. */
+const TAB_STORAGE_KEY = 'mah-form.active-tab'
+
+function readStoredTab(): PanelStatus | null {
+  try {
+    const value = window.localStorage.getItem(TAB_STORAGE_KEY)
+    return isPanelStatus(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+function writeStoredTab(status: PanelStatus): void {
+  try {
+    window.localStorage.setItem(TAB_STORAGE_KEY, status)
+  } catch {
+    // Storage can be blocked; the ?tab= URL param still survives a refresh.
+  }
+}
+
+function readTabFromUrl(): PanelStatus | null {
+  const value = new URLSearchParams(window.location.search).get('tab')
+  return isPanelStatus(value) ? value : null
+}
+
+function writeTabToUrl(status: PanelStatus): void {
+  const url = new URL(window.location.href)
+  if (url.searchParams.get('tab') === status) return
+  url.searchParams.set('tab', status)
+  window.history.replaceState(window.history.state, '', url)
+}
+
+/** URL param first, then the saved tab, then Pending. */
+function resolveInitialTab(): PanelStatus {
+  const urlTab = readTabFromUrl()
+  if (urlTab) writeStoredTab(urlTab)
+  return urlTab ?? readStoredTab() ?? DEFAULT_PANEL_STATUS
+}
+
+/**
+ * Three status tabs; Pending is active on first load.
+ * The active tab lives in the URL (?tab=Invite) and is mirrored to
+ * localStorage, so refreshing or reopening the page keeps the same tab.
+ */
 export function PanelTabs() {
-  const [activeTab, setActiveTab] = useState<PanelStatus>(DEFAULT_PANEL_STATUS)
+  const [activeTab, setActiveTab] = useState<PanelStatus>(resolveInitialTab)
   const activeIndex = PANEL_TABS.findIndex((tab) => tab.status === activeTab)
   const { items, isInitialLoading, listErrors } = usePanelBoard()
-  const counts = countByStatus(items)
+  const counts = useMemo(() => countByStatus(items), [items])
+
+  // Keep the URL in sync on first load and follow browser back/forward.
+  const initialTabRef = useRef(activeTab)
+  useEffect(() => {
+    writeTabToUrl(readTabFromUrl() ?? initialTabRef.current)
+
+    const handlePopState = () => {
+      setActiveTab(readTabFromUrl() ?? readStoredTab() ?? DEFAULT_PANEL_STATUS)
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const handleTabChange = useCallback((value: string) => {
+    if (!isPanelStatus(value)) return
+    setActiveTab(value)
+    writeStoredTab(value)
+    writeTabToUrl(value)
+  }, [])
 
   return (
     <Tabs
       value={activeTab}
-      onValueChange={(value) => setActiveTab(value as PanelStatus)}
+      onValueChange={handleTabChange}
       className="w-full"
     >
       <TabsList className="relative grid h-12 w-full grid-cols-3 rounded-2xl border-0 bg-muted/70 p-1 shadow-none outline-none">

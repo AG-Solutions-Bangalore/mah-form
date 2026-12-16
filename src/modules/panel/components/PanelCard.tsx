@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { CalendarDays, Mail, Phone } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -37,14 +38,16 @@ function getAvatarGradient(name: string): string {
   return AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length] ?? AVATAR_GRADIENTS[0]
 }
 
+const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+
 function formatDate(value: string): string | undefined {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return undefined
-  return new Intl.DateTimeFormat(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date)
+  return DATE_FORMATTER.format(date)
 }
 
 export interface PanelCardProps {
@@ -57,8 +60,11 @@ export interface PanelCardProps {
   busy?: boolean
 }
 
-/** Presentational card for one panel record with explicit move actions. */
-export function PanelCard({
+/**
+ * Presentational card for one panel record with explicit move actions.
+ * Memoized so pointer drags (which only touch DOM styles) never re-render it.
+ */
+export const PanelCard = memo(function PanelCard({
   item,
   leftTarget,
   rightTarget,
@@ -75,13 +81,13 @@ export function PanelCard({
   }
 
   return (
-    <Card className="group/card bg-card transition-[box-shadow,transform,border-color] duration-300 ease-out hover:-translate-y-0.5 hover:border-border hover:shadow-[0_10px_30px_-12px_rgba(15,23,42,0.22)] motion-reduce:hover:translate-y-0">
+    <Card className="group/card bg-card transition-[box-shadow,translate,border-color] duration-300 ease-out hover:-translate-y-1 hover:border-border/80 hover:shadow-[0_12px_32px_-14px_rgba(15,23,42,0.24)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <div className="p-4">
         <div className="flex items-start gap-3.5">
           <div
             aria-hidden="true"
             className={cn(
-              'flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-semibold tracking-wide text-white shadow-sm ring-1 ring-black/5 transition-transform duration-300 ease-out group-hover/card:scale-105',
+              'flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-semibold tracking-wide text-white shadow-sm ring-1 ring-black/5 transition-[scale] duration-300 ease-out group-hover/card:scale-105',
               getAvatarGradient(item.name),
             )}
           >
@@ -175,7 +181,7 @@ export function PanelCard({
                 disabled={busy}
                 onClick={() => onMove?.(action.direction)}
                 className={cn(
-                  'h-8 flex-1 gap-1.5 rounded-lg px-2.5 text-xs font-semibold shadow-none transition-[color,background-color,border-color,transform] duration-200 active:scale-[0.97]',
+                  'h-8 flex-1 gap-1.5 rounded-lg px-2.5 text-xs font-semibold shadow-none transition-[color,background-color,border-color,scale] duration-200 active:scale-[0.97]',
                   meta.actionButton,
                 )}
               >
@@ -188,4 +194,4 @@ export function PanelCard({
       )}
     </Card>
   )
-}
+})

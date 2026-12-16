@@ -1,6 +1,5 @@
 export {
-  PANEL_LIST_ENDPOINTS,
-  apiClient,
+  ApiError,
   fetchPanelList,
   getApiErrorMessage,
   getPanelListEndpoint,

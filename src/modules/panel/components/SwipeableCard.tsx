@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { cn } from '@/lib/utils'
 import type { PanelStatus, SwipeDirection } from '@/modules/panel/types'
@@ -33,6 +34,9 @@ const EXIT_DURATION_MS = 240
 const MAX_EXIT_DISTANCE = 600
 const DRAG_ROTATION = 0.022
 const EXIT_ROTATION = 12
+const SETTLE_TRANSITION =
+  'transform 340ms cubic-bezier(0.34, 1.45, 0.64, 1), opacity 180ms ease'
+const IDLE_TRANSITION = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
 
 const INTERACTIVE_SELECTOR =
   'button, a, input, textarea, select, [data-no-swipe]'
@@ -42,8 +46,9 @@ const INTERACTIVE_SELECTOR =
  * Vertical gestures are left to the browser so the page keeps scrolling.
  * Arrow keys and the render-prop trigger reuse the same exit animation.
  *
- * After a swipe commits, the card stays hidden at its exit position until
- * the parent removes it from the current list.
+ * Drag transforms are written straight to the DOM inside pointermove so
+ * dragging never triggers a React re-render; state only changes when a
+ * gesture starts (cursor) or the card commits an exit.
  */
 export function SwipeableCard({
   leftTarget,
@@ -55,12 +60,14 @@ export function SwipeableCard({
   style,
   children,
 }: SwipeableCardProps) {
-  const [dragX, setDragX] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [exiting, setExiting] = useState<SwipeDirection | null>(null)
-  const [cardWidth, setCardWidth] = useState(320)
 
   const cardRef = useRef<HTMLDivElement>(null)
+  const rightOverlayRef = useRef<HTMLDivElement>(null)
+  const leftOverlayRef = useRef<HTMLDivElement>(null)
+  const rightLabelRef = useRef<HTMLSpanElement>(null)
+  const leftLabelRef = useRef<HTMLSpanElement>(null)
   const pointerIdRef = useRef<number | null>(null)
   const startRef = useRef({ x: 0, y: 0 })
   const trackRef = useRef({ x: 0, time: 0, velocity: 0 })
@@ -72,21 +79,88 @@ export function SwipeableCard({
     onSwipeRef.current = onSwipe
   }, [onSwipe])
 
-  // Commit the swipe once the exit animation has played.
-  useEffect(() => {
-    if (exiting === null) return
-    pointerIdRef.current = null
-    const timer = window.setTimeout(() => {
-      onSwipeRef.current(exiting)
-    }, EXIT_DURATION_MS)
-    return () => window.clearTimeout(timer)
-  }, [exiting])
-
   const targetFor = useCallback(
     (direction: SwipeDirection) =>
       direction === 'right' ? rightTarget : leftTarget,
     [leftTarget, rightTarget],
   )
+
+  const showOverlay = useCallback(
+    (direction: SwipeDirection, opacity: number, instant: boolean) => {
+      const overlay =
+        direction === 'right' ? rightOverlayRef.current : leftOverlayRef.current
+      const other =
+        direction === 'right' ? leftOverlayRef.current : rightOverlayRef.current
+      if (other) {
+        other.style.transition = 'opacity 120ms ease'
+        other.style.opacity = '0'
+      }
+      if (!overlay) return
+      overlay.style.transition = instant ? 'none' : 'opacity 120ms ease'
+      overlay.style.opacity = String(opacity)
+    },
+    [],
+  )
+
+  const setLabelArmed = useCallback(
+    (direction: SwipeDirection, armed: boolean) => {
+      const label =
+        direction === 'right' ? rightLabelRef.current : leftLabelRef.current
+      if (label) label.style.transform = armed ? 'scale(1.1)' : 'scale(0.95)'
+    },
+    [],
+  )
+
+  const hideOverlays = useCallback((instant: boolean) => {
+    for (const overlay of [leftOverlayRef.current, rightOverlayRef.current]) {
+      if (!overlay) continue
+      overlay.style.transition = instant ? 'none' : 'opacity 160ms ease'
+      overlay.style.opacity = '0'
+    }
+  }, [])
+
+  const settleCard = useCallback(
+    (instant: boolean) => {
+      const card = cardRef.current
+      if (card) {
+        card.style.transition = instant ? 'none' : SETTLE_TRANSITION
+        card.style.transform = 'translate3d(0, 0, 0) rotate(0deg) scale(1)'
+      }
+      hideOverlays(instant)
+    },
+    [hideOverlays],
+  )
+
+  // Animate the card out and commit the swipe once the exit has played.
+  useEffect(() => {
+    if (exiting === null) return
+    pointerIdRef.current = null
+    const card = cardRef.current
+    const width = widthRef.current
+    const exitDistance = Math.min(width + 80, MAX_EXIT_DISTANCE)
+    const offset = exiting === 'right' ? exitDistance : -exitDistance
+    const rotation = exiting === 'right' ? EXIT_ROTATION : -EXIT_ROTATION
+
+    if (card) {
+      if (!card.style.transform) {
+        // Exited from a button/keyboard (not mid-drag): establish the resting
+        // position first so the transition has a start value to animate from.
+        card.style.transition = 'none'
+        card.style.transform = 'translate3d(0, 0, 0) rotate(0deg) scale(1)'
+        void card.offsetWidth
+      }
+      card.style.transition = `transform ${EXIT_DURATION_MS}ms cubic-bezier(0.45, 0.05, 0.55, 0.95), opacity 160ms ease ${EXIT_DURATION_MS - 70}ms`
+      card.style.transform = `translate3d(${offset}px, 0, 0) rotate(${rotation}deg) scale(0.97)`
+      card.style.opacity = '0'
+    }
+
+    showOverlay(exiting, 1, true)
+
+    const timer = window.setTimeout(() => {
+      onSwipeRef.current(exiting)
+    }, EXIT_DURATION_MS)
+    return () => window.clearTimeout(timer)
+  }, [exiting, showOverlay])
 
   const startExit = useCallback(
     (direction: SwipeDirection) => {
@@ -116,9 +190,7 @@ export function SwipeableCard({
       velocity: 0,
     }
     axisRef.current = null
-    const width = cardRef.current?.offsetWidth ?? 320
-    widthRef.current = width
-    setCardWidth(width)
+    widthRef.current = cardRef.current?.offsetWidth ?? 320
   }
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -153,7 +225,28 @@ export function SwipeableCard({
       time: now,
       velocity: (event.clientX - trackRef.current.x) / elapsed,
     }
-    setDragX(dx)
+
+    // Imperative drag: update styles directly, no React render per move.
+    const card = cardRef.current
+    if (card) {
+      card.style.transition = 'none'
+      card.style.transform = `translate3d(${dx}px, 0, 0) rotate(${clamp(dx * DRAG_ROTATION, -10, 10)}deg) scale(1.012)`
+    }
+
+    const direction: SwipeDirection = dx > 0 ? 'right' : 'left'
+    const target = targetFor(direction)
+    const absDx = Math.abs(dx)
+    if (target) {
+      const threshold = getThreshold(widthRef.current)
+      showOverlay(
+        direction,
+        Math.min(1, absDx / (threshold * 0.55)),
+        true,
+      )
+      setLabelArmed(direction, absDx >= threshold)
+    } else {
+      hideOverlays(true)
+    }
   }
 
   const finishGesture = (
@@ -166,7 +259,7 @@ export function SwipeableCard({
     if (axisRef.current !== 'x' || cancelled) {
       axisRef.current = null
       setDragging(false)
-      setDragX(0)
+      settleCard(!cancelled)
       return
     }
     axisRef.current = null
@@ -184,7 +277,7 @@ export function SwipeableCard({
       startExit(direction)
       return
     }
-    setDragX(0)
+    settleCard(false)
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -198,41 +291,10 @@ export function SwipeableCard({
     }
   }
 
-  const threshold = getThreshold(cardWidth)
-  const activeDirection: SwipeDirection | null =
-    exiting ?? (dragX > 0 ? 'right' : dragX < 0 ? 'left' : null)
-  const activeTarget = activeDirection ? targetFor(activeDirection) : null
-  const armed = exiting !== null || Math.abs(dragX) >= threshold
-  const overlayOpacity =
-    exiting !== null ? 1 : Math.min(1, Math.abs(dragX) / (threshold * 0.55))
-  const activeMeta = activeTarget ? STATUS_META[activeTarget] : null
-
-  const exitDistance = Math.min(cardWidth + 80, MAX_EXIT_DISTANCE)
-  const offset =
-    exiting === null
-      ? dragX
-      : exiting === 'right'
-        ? exitDistance
-        : -exitDistance
-  const rotation =
-    exiting === null
-      ? clamp(dragX * DRAG_ROTATION, -10, 10)
-      : exiting === 'right'
-        ? EXIT_ROTATION
-        : -EXIT_ROTATION
-  const scale = exiting !== null ? 0.97 : dragging ? 1.012 : 1
-  const transform = `translate3d(${offset}px, 0, 0) rotate(${rotation}deg) scale(${scale})`
-
-  const transition = dragging
-    ? 'none'
-    : exiting !== null
-      ? `transform ${EXIT_DURATION_MS}ms cubic-bezier(0.45, 0.05, 0.55, 0.95), opacity 160ms ease ${EXIT_DURATION_MS - 70}ms`
-      : dragX !== 0
-        ? 'transform 340ms cubic-bezier(0.34, 1.45, 0.64, 1), opacity 180ms ease'
-        : 'transform 200ms ease-out, opacity 180ms ease'
-
   const content =
     typeof children === 'function' ? children(startExit) : children
+
+  const isInactive = disabled || exiting !== null
 
   return (
     <li
@@ -242,39 +304,30 @@ export function SwipeableCard({
       )}
       style={style}
     >
-      {/* Action layer revealed behind the card */}
-      {activeMeta && activeDirection && (() => {
-        const Icon = activeMeta.icon
-        return (
-          <div
-            aria-hidden="true"
-            className={cn(
-              'absolute inset-0 flex items-center rounded-2xl border-2 px-5 transition-opacity duration-150',
-              activeDirection === 'right' ? 'justify-start' : 'justify-end',
-              activeMeta.swipePanel,
-            )}
-            style={{ opacity: overlayOpacity }}
-          >
-            <span
-              className={cn(
-                'flex items-center gap-2 text-sm font-semibold transition-transform duration-200 ease-out',
-                activeMeta.swipeLabel,
-                armed ? 'scale-110' : 'scale-95',
-              )}
-            >
-              <Icon className="size-4.5" aria-hidden="true" />
-              {activeTarget}
-            </span>
-          </div>
-        )
-      })()}
+      {/* Action layers revealed behind the card */}
+      {rightTarget && (
+        <SwipeOverlay
+          ref={rightOverlayRef}
+          labelRef={rightLabelRef}
+          target={rightTarget}
+          side="right"
+        />
+      )}
+      {leftTarget && (
+        <SwipeOverlay
+          ref={leftOverlayRef}
+          labelRef={leftLabelRef}
+          target={leftTarget}
+          side="left"
+        />
+      )}
 
       <div
         ref={cardRef}
         role="group"
-        tabIndex={disabled || exiting !== null ? -1 : 0}
+        tabIndex={isInactive ? -1 : 0}
         aria-label={`${ariaLabel}. Use left and right arrow keys to change status.`}
-        aria-disabled={disabled || exiting !== null}
+        aria-disabled={isInactive}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={(event) => finishGesture(event, false)}
@@ -284,18 +337,53 @@ export function SwipeableCard({
         className={cn(
           'relative z-10 touch-pan-y rounded-2xl outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           dragging ? 'cursor-grabbing' : 'cursor-grab',
-          (disabled || exiting !== null) && 'pointer-events-none cursor-default',
+          isInactive && 'pointer-events-none cursor-default',
         )}
         style={{
-          transform,
-          opacity: exiting !== null ? 0 : 1,
-          transition,
+          transition: IDLE_TRANSITION,
           willChange: dragging || exiting !== null ? 'transform, opacity' : undefined,
         }}
       >
         {content}
       </div>
     </li>
+  )
+}
+
+interface SwipeOverlayProps {
+  target: PanelStatus
+  side: SwipeDirection
+  ref: RefObject<HTMLDivElement | null>
+  labelRef: RefObject<HTMLSpanElement | null>
+}
+
+/** Static swipe background per direction; opacity is driven imperatively. */
+function SwipeOverlay({ target, side, ref, labelRef }: SwipeOverlayProps) {
+  const meta = STATUS_META[target]
+  const Icon = meta.icon
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none absolute inset-0 flex items-center rounded-2xl border-2 px-5 opacity-0',
+        side === 'right' ? 'justify-start' : 'justify-end',
+        meta.swipePanel,
+      )}
+      style={{ transition: 'opacity 120ms ease' }}
+    >
+      <span
+        ref={labelRef}
+        className={cn(
+          'flex items-center gap-2 text-sm font-semibold transition-transform duration-200 ease-out',
+          meta.swipeLabel,
+        )}
+        style={{ transform: 'scale(0.95)' }}
+      >
+        <Icon className="size-4.5" aria-hidden="true" />
+        {target}
+      </span>
+    </div>
   )
 }
 

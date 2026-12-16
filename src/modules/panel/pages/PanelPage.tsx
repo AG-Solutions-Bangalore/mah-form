@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { cn } from '@/lib/utils'
 import { PanelTabs } from '@/modules/panel/components'
@@ -40,7 +40,7 @@ function PanelBoardContent() {
             disabled={isRefreshing || isInitialLoading}
             aria-label="Refresh panel lists"
             title="Refresh panel lists"
-            className="inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-card/80 text-muted-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,transform] duration-200 hover:-translate-y-px hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+            className="inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-card/80 text-muted-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
           >
             <RefreshCw
               className={cn('size-4', isRefreshing && 'animate-spin')}
@@ -55,11 +55,17 @@ function PanelBoardContent() {
 
       <p className="mt-8 flex animate-fade-in flex-wrap items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
         <span>Tip: focus a card and press</span>
-        <kbd className="rounded-md border border-border bg-card px-1.5 py-0.5 font-sans text-[10px] font-medium text-foreground shadow-sm">
-          ←
+        <kbd
+          aria-label="Left arrow"
+          className="inline-flex h-5 items-center justify-center rounded-md border border-border bg-card px-1.5 text-foreground shadow-sm"
+        >
+          <ArrowLeft className="size-3" aria-hidden="true" />
         </kbd>
-        <kbd className="rounded-md border border-border bg-card px-1.5 py-0.5 font-sans text-[10px] font-medium text-foreground shadow-sm">
-          →
+        <kbd
+          aria-label="Right arrow"
+          className="inline-flex h-5 items-center justify-center rounded-md border border-border bg-card px-1.5 text-foreground shadow-sm"
+        >
+          <ArrowRight className="size-3" aria-hidden="true" />
         </kbd>
         <span>to move it.</span>
       </p>

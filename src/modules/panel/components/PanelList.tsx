@@ -49,7 +49,7 @@ export function PanelList({ status }: { status: PanelStatus }) {
       toast.success(`${firstName} moved to ${to}`, {
         description:
           listErrors[to] !== undefined
-            ? 'Saved on the server. The target list route is still 404, so it stays here for this session.'
+            ? 'Status saved on the server. The target list could not be refreshed, so it stays here for this session.'
             : 'Status updated on the server.',
         action: {
           label: 'Undo',

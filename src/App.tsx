@@ -1,4 +1,3 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { useTheme } from 'next-themes'
 import { ThemeProvider } from '@/components/theme-provider'
@@ -13,12 +12,7 @@ export default function App() {
       storageKey="mah-form-theme"
       disableTransitionOnChange
     >
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<PanelPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
+      <PanelPage />
       <ThemedToaster />
     </ThemeProvider>
   )
