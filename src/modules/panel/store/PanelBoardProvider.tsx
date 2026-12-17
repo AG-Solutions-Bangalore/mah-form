@@ -20,7 +20,10 @@ import {
   type PanelItem,
   type PanelStatus,
 } from '@/modules/panel/types'
-import { movePanelItem } from '@/modules/panel/utils/panelBoard'
+import {
+  mergePanelLists,
+  movePanelItem,
+} from '@/modules/panel/utils/panelBoard'
 import {
   PanelBoardContext,
   type MoveResult,
@@ -62,22 +65,23 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
       PANEL_STATUSES.map((status) => fetchPanelList(status)),
     )
 
-    const current = itemsRef.current
-    const next: PanelItem[] = []
+    const fetched: Partial<Record<PanelStatus, PanelItem[]>> = {}
+    const failed: PanelStatus[] = []
     const errors: ListErrors = {}
 
     results.forEach((result, index) => {
       const status = PANEL_STATUSES[index]
       if (result.status === 'fulfilled') {
-        next.push(...result.value)
+        fetched[status] = result.value
       } else {
+        failed.push(status)
         errors[status] = describeListError(status, result.reason)
-        // Keep cards moved into this tab during the session.
-        next.push(...current.filter((item) => item.status === status))
       }
     })
 
-    applyItems(next)
+    // Failed tabs keep their session cards; records returned by several
+    // status lists are assigned to a single tab instead of being copied.
+    applyItems(mergePanelLists(fetched, failed, itemsRef.current))
     setListErrors(errors)
     return errors
   }, [applyItems])

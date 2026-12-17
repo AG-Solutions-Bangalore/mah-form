@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type RefCallback,
   type RefObject,
 } from 'react'
 import { cn } from '@/lib/utils'
@@ -26,6 +27,8 @@ interface SwipeableCardProps {
   disabled?: boolean
   className?: string
   style?: CSSProperties
+  /** Ref to the list row element (used by the virtualizer to measure it). */
+  rowRef?: RefCallback<HTMLLIElement>
   /** Card content, or a render prop that receives the swipe trigger. */
   children: ReactNode | ((swipe: SwipeTrigger) => ReactNode)
 }
@@ -58,6 +61,7 @@ export function SwipeableCard({
   disabled = false,
   className,
   style,
+  rowRef,
   children,
 }: SwipeableCardProps) {
   const [dragging, setDragging] = useState(false)
@@ -298,6 +302,7 @@ export function SwipeableCard({
 
   return (
     <li
+      ref={rowRef}
       className={cn(
         'relative list-none overflow-hidden rounded-2xl',
         className,

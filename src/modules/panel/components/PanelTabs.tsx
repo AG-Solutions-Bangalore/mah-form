@@ -147,7 +147,7 @@ export function PanelTabs() {
         <TabsContent
           key={tab.status}
           value={tab.status}
-          className="mt-4 animate-tab-panel"
+          className="mt-3 animate-tab-panel"
         >
           <PanelList status={tab.status} />
         </TabsContent>
