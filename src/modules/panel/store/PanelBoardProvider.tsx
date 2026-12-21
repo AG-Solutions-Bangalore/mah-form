@@ -9,7 +9,6 @@ import {
 import { toast } from 'sonner'
 import {
   createPanelInvite,
-  fetchInvitedPanels,
   fetchPanelList,
   getApiErrorMessage,
   getPanelListEndpoint,
@@ -67,13 +66,11 @@ function applyEditPayload(
  *   per-card rollback when the request fails.
  * - Cards moved into a tab whose list endpoint is unavailable stay visible
  *   for the session so the swipe result is never lost.
- * - Finished invites (status Invited) are loaded separately for the
- *   "people going" summary.
+ * - Finished invites (status Invited) live in the read-only Invited tab and
+ *   feed the "people going" summary.
  */
 export function PanelBoardProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<PanelItem[]>([])
-  const [invitedItems, setInvitedItems] = useState<PanelItem[]>([])
-  const [invitedError, setInvitedError] = useState<string | undefined>()
   const [isInitialLoading, setIsInitialLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [listErrors, setListErrors] = useState<ListErrors>({})
@@ -86,10 +83,9 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const hydrate = useCallback(async (): Promise<ListErrors> => {
-    const results = await Promise.allSettled([
-      ...PANEL_STATUSES.map((status) => fetchPanelList(status)),
-      fetchInvitedPanels(),
-    ])
+    const results = await Promise.allSettled(
+      PANEL_STATUSES.map((status) => fetchPanelList(status)),
+    )
 
     const fetched: Partial<Record<PanelStatus, PanelItem[]>> = {}
     const failed: PanelStatus[] = []
@@ -104,14 +100,6 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
         errors[status] = describeListError(status, result.reason)
       }
     })
-
-    const invitedResult = results[PANEL_STATUSES.length]
-    if (invitedResult.status === 'fulfilled') {
-      setInvitedItems(invitedResult.value)
-      setInvitedError(undefined)
-    } else {
-      setInvitedError(getApiErrorMessage(invitedResult.reason))
-    }
 
     // Failed tabs keep their session cards; records returned by several
     // status lists are assigned to a single tab instead of being copied.
@@ -182,11 +170,6 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
           String(item.id) === String(id) ? applyEditPayload(item, data) : item,
         ),
       )
-      setInvitedItems((previous) =>
-        previous.map((item) =>
-          String(item.id) === String(id) ? applyEditPayload(item, data) : item,
-        ),
-      )
       return { ok: true }
     },
     [applyItems],
@@ -202,15 +185,15 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
         return { ok: false }
       }
 
-      applyItems(
-        itemsRef.current.filter(
+      const finished: PanelItem = {
+        ...applyEditPayload(item, data),
+        status: INVITED_PANEL_STATUS,
+      }
+      applyItems([
+        finished,
+        ...itemsRef.current.filter(
           (entry) => String(entry.id) !== String(item.id),
         ),
-      )
-      const finished = applyEditPayload(item, data)
-      setInvitedItems((previous) => [
-        finished,
-        ...previous.filter((entry) => String(entry.id) !== String(item.id)),
       ])
       return { ok: true }
     },
@@ -248,6 +231,12 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
       )
     }
   }, [hydrate])
+
+  const invitedItems = useMemo(
+    () => items.filter((item) => item.status === INVITED_PANEL_STATUS),
+    [items],
+  )
+  const invitedError = listErrors[INVITED_PANEL_STATUS]
 
   const value = useMemo(
     () => ({

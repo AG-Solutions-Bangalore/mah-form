@@ -57,6 +57,7 @@ export function PanelList({
   const isSearching = matchedIds !== null
   const leftTarget = getSwipeTarget(status, 'left')
   const rightTarget = getSwipeTarget(status, 'right')
+  const isReadOnly = leftTarget === null && rightTarget === null
   const listError = listErrors[status]
 
   // Only the cards near the viewport are mounted; without this, a list of
@@ -85,6 +86,7 @@ export function PanelList({
   const handleSwipe = (item: PanelItem, direction: SwipeDirection) => {
     const from = item.status
     const to = getSwipeTarget(from, direction)
+    if (!to) return
     const fromIndex = items
       .filter((entry) => entry.status === from)
       .findIndex((entry) => String(entry.id) === String(item.id))
@@ -254,6 +256,7 @@ export function PanelList({
                 ariaLabel={`${item.name}, status ${status}`}
                 leftTarget={leftTarget}
                 rightTarget={rightTarget}
+                disabled={isReadOnly}
                 onSwipe={(direction) => handleSwipe(item, direction)}
               >
                 <PanelCard

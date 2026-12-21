@@ -13,11 +13,11 @@ export interface MoveResult {
 
 export interface PanelBoardContextValue {
   items: PanelItem[]
-  /** Finished invites (status Invited); feeds the people-going summary. */
+  /** Finished invites (status Invited); feeds the Invited tab and summary. */
   invitedItems: PanelItem[]
   /** Error loading the finished invites list, if any. */
   invitedError?: string
-  /** True until the first load of all three lists has finished. */
+  /** True until the first load of all four lists has finished. */
   isInitialLoading: boolean
   /** True while a refresh is in flight. */
   isRefreshing: boolean
@@ -27,7 +27,7 @@ export interface PanelBoardContextValue {
   moveItem: (id: PanelId, to: PanelStatus, index?: number) => Promise<MoveResult>
   /** Save editable invite fields without changing status. */
   saveItemData: (id: PanelId, data: PanelEditPayload) => Promise<MoveResult>
-  /** Save fields, mark the record Invited and move it to the summary. */
+  /** Save fields, mark the record Invited and move it to the Invited tab. */
   finishInvite: (item: PanelItem, data: PanelEditPayload) => Promise<MoveResult>
   /** POST a new invite, then reload the lists so it appears with its id. */
   createInvite: (data: CreateInvitePayload) => Promise<MoveResult>

@@ -238,7 +238,8 @@ function parseApiStatus(value: unknown): PanelStatus | undefined {
     return 'Not Required'
   }
   if (text === 'pending') return 'Pending'
-  if (text === 'invite' || text === 'invited') return 'Invite'
+  if (text === 'invite') return 'Invite'
+  if (text === 'invited') return 'Invited'
   return undefined
 }
 
@@ -315,7 +316,7 @@ export function normalizePanelList(
 
 /**
  * GET panel-pending-list/{status}
- * (Pending, Not Required, Invite). Space is sent as %20 in the URL.
+ * (Pending, Not Required, Invite, Invited). Space is sent as %20 in the URL.
  */
 export async function fetchPanelList(
   status: PanelStatus,
@@ -328,17 +329,13 @@ export async function fetchPanelList(
 }
 
 /**
- * GET panel-pending-list/Invited — the finished invites.
- * They are not a board tab; they only feed the "people going" summary.
+ * GET panel-pending-list/Invited — the finished invites tab.
+ * Kept as a named helper for callers that only need the Invited list.
  */
 export async function fetchInvitedPanels(
   signal?: AbortSignal,
 ): Promise<PanelItem[]> {
-  const payload = await request(
-    encodeEndpoint(`panel-pending-list/${INVITED_PANEL_STATUS}`),
-    { signal },
-  )
-  return normalizePanelList(payload, 'Invite')
+  return fetchPanelList(INVITED_PANEL_STATUS, signal)
 }
 
 /** GET panel-get-data/{id} — one record with all invite fields. */
@@ -468,7 +465,7 @@ export async function createPanelInvite(
 
 /**
  * PUT panel-update-status/{id} with `status` = Pending | Invite | Not Required
- * (or Invited when an invite is finished).
+ * | Invited (when an invite is finished).
  *
  * The endpoint only reads form-urlencoded bodies: a JSON body returns the
  * same success message but clears the record's status, making it disappear

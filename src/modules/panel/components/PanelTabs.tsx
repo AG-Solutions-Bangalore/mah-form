@@ -65,7 +65,7 @@ function resolveInitialTab(): PanelStatus {
 }
 
 /**
- * Three status tabs; Invite is active on first load.
+ * Four status tabs; Invite is active on first load.
  * The active tab lives in the URL (?tab=Invite) and is mirrored to
  * localStorage, so refreshing or reopening the page keeps the same tab.
  */
@@ -166,11 +166,11 @@ export function PanelTabs({
           : ''}
       </p>
 
-      <TabsList className="relative grid h-12 w-full grid-cols-3 rounded-2xl border-0 bg-muted/70 p-1 shadow-none outline-none">
+      <TabsList className="relative grid h-12 w-full grid-cols-4 rounded-2xl border-0 bg-muted/70 p-1 shadow-none outline-none">
         {/* Sliding active-tab indicator */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%_-_0.5rem)/3)] rounded-xl bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.14)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-secondary dark:shadow-none"
+          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%_-_0.5rem)/4)] rounded-xl bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.14)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-secondary dark:shadow-none"
           style={{ transform: `translateX(${activeIndex * 100}%)` }}
         />
 
@@ -193,7 +193,10 @@ export function PanelTabs({
                   meta.activeIcon,
                 )}
               />
-              <span className="truncate">{tab.status}</span>
+              <span className="truncate sm:hidden">
+                {tab.shortLabel ?? tab.status}
+              </span>
+              <span className="hidden truncate sm:inline">{tab.status}</span>
               {isInitialLoading ? (
                 <span
                   aria-hidden="true"

@@ -1,4 +1,10 @@
-import { Ban, Clock3, MailCheck, type LucideIcon } from 'lucide-react'
+import {
+  BadgeCheck,
+  Ban,
+  Clock3,
+  MailCheck,
+  type LucideIcon,
+} from 'lucide-react'
 import type { BadgeProps } from '@/components/ui/badge'
 import type { PanelStatus } from '@/modules/panel/types'
 
@@ -47,5 +53,16 @@ export const STATUS_META: Record<PanelStatus, StatusMeta> = {
       'border-not-required/25 bg-not-required-soft/70 text-not-required hover:border-not-required hover:bg-not-required hover:text-white dark:hover:text-black',
     activeCount: 'group-data-[state=active]:bg-not-required-soft group-data-[state=active]:text-not-required',
     activeIcon: 'group-data-[state=active]:text-not-required',
+  },
+  // Read-only tab; reuses the Invite green so no extra colour tokens are needed.
+  Invited: {
+    icon: BadgeCheck,
+    swipePanel: 'border-invite/35 bg-invite-soft',
+    swipeLabel: 'text-invite',
+    badge: 'invite',
+    actionButton:
+      'border-invite/25 bg-invite-soft/70 text-invite hover:border-invite hover:bg-invite hover:text-white dark:hover:text-black',
+    activeCount: 'group-data-[state=active]:bg-invite-soft group-data-[state=active]:text-invite',
+    activeIcon: 'group-data-[state=active]:text-invite',
   },
 }

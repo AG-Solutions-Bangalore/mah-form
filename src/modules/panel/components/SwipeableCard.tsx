@@ -299,6 +299,7 @@ export function SwipeableCard({
     typeof children === 'function' ? children(startExit) : children
 
   const isInactive = disabled || exiting !== null
+  const hasSwipeTarget = leftTarget !== null || rightTarget !== null
 
   return (
     <li
@@ -331,7 +332,11 @@ export function SwipeableCard({
         ref={cardRef}
         role="group"
         tabIndex={isInactive ? -1 : 0}
-        aria-label={`${ariaLabel}. Use left and right arrow keys to change status.`}
+        aria-label={
+          hasSwipeTarget
+            ? `${ariaLabel}. Use left and right arrow keys to change status.`
+            : ariaLabel
+        }
         aria-disabled={isInactive}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
