@@ -519,7 +519,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
 
             {isCreate && (
               <>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid items-start gap-3 sm:grid-cols-2">
                   <Field
                     label="Mobile no. 1"
                     htmlFor="invite-mobile-1"
@@ -570,97 +570,114 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
               </>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Title" htmlFor="invite-title">
-                <div className="relative">
-                  <select
-                    id="invite-title"
-                    value={form.title}
+            <Field label="Title" htmlFor="invite-title">
+              <div className="relative">
+                <select
+                  id="invite-title"
+                  value={form.title}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      title: event.target.value,
+                    }))
+                  }
+                  className={cn(FIELD_CLASS, 'appearance-none pr-9')}
+                >
+                  <option value="">No title</option>
+                  {INVITE_TITLE_OPTIONS.map((title) => (
+                    <option key={title} value={title}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </div>
+            </Field>
+
+            <Field
+              label="Function"
+              htmlFor="invite-function"
+              hint={
+                functionsUnavailable
+                  ? 'Function list unavailable — separate names with commas.'
+                  : 'Optional.'
+              }
+            >
+              {functionsLoading ? (
+                <Skeleton className="h-10 w-full rounded-xl" />
+              ) : functionsUnavailable ? (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id="invite-function"
+                    value={form.functionName}
                     onChange={(event) =>
                       setForm((current) => ({
                         ...current,
-                        title: event.target.value,
+                        functionName: event.target.value,
                       }))
                     }
-                    className={cn(FIELD_CLASS, 'appearance-none pr-9')}
-                  >
-                    <option value="">No title</option>
-                    {INVITE_TITLE_OPTIONS.map((title) => (
-                      <option key={title} value={title}>
-                        {title}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
+                    placeholder="Function names"
+                    className={FIELD_CLASS}
                   />
+                  <button
+                    type="button"
+                    onClick={retryFunctions}
+                    aria-label="Retry loading functions"
+                    title="Retry loading functions"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  >
+                    <RefreshCw className="size-3.5" aria-hidden="true" />
+                  </button>
                 </div>
-              </Field>
-
-              <Field
-                label="Function"
-                htmlFor="invite-function"
-                hint={
-                  functionsUnavailable
-                    ? 'Function list unavailable — separate names with commas.'
-                    : 'Optional.'
-                }
-              >
-                {functionsLoading ? (
-                  <Skeleton className="h-10 w-full rounded-xl" />
-                ) : functionsUnavailable ? (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      id="invite-function"
-                      value={form.functionName}
-                      onChange={(event) =>
-                        setForm((current) => ({
-                          ...current,
-                          functionName: event.target.value,
-                        }))
-                      }
-                      placeholder="Function names"
-                      className={FIELD_CLASS}
-                    />
+              ) : (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
                     <button
+                      id="invite-function"
                       type="button"
-                      onClick={retryFunctions}
-                      aria-label="Retry loading functions"
-                      title="Retry loading functions"
-                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      title={
+                        selectedFunctions.length > 0
+                          ? selectedFunctions.join(', ')
+                          : undefined
+                      }
+                      className={cn(
+                        FIELD_CLASS,
+                        'flex h-auto min-h-10 w-full min-w-0 items-center justify-between gap-2 overflow-hidden py-1.5 text-left',
+                        selectedFunctions.length === 0 &&
+                          'text-muted-foreground',
+                      )}
                     >
-                      <RefreshCw className="size-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        id="invite-function"
-                        type="button"
-                        className={cn(
-                          FIELD_CLASS,
-                          'flex items-center justify-between gap-2 text-left',
-                          selectedFunctions.length === 0 &&
-                            'text-muted-foreground',
+                      <span className="max-h-28 min-w-0 flex-1 overflow-y-auto">
+                        {selectedFunctions.length > 0 ? (
+                          <span className="flex flex-wrap gap-1.5">
+                            {selectedFunctions.map((name) => (
+                              <span
+                                key={name}
+                                className="inline-flex max-w-full items-center rounded-md bg-invite-soft px-2 py-0.5 text-xs font-medium leading-tight text-invite break-words"
+                              >
+                                {name}
+                              </span>
+                            ))}
+                          </span>
+                        ) : (
+                          'No function'
                         )}
-                      >
-                        <span className="min-w-0 truncate">
-                          {selectedFunctions.length > 0
-                            ? selectedFunctions.join(', ')
-                            : 'No function'}
-                        </span>
-                        <ChevronDown
-                          className="size-4 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align="start"
-                      className="max-h-60 w-[var(--radix-dropdown-menu-trigger-width)] min-w-44 overflow-y-auto"
-                    >
+                      </span>
+                      <ChevronDown
+                        className="size-4 shrink-0 self-center text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    collisionPadding={12}
+                    className="flex w-[var(--radix-dropdown-menu-trigger-width)] min-w-44 max-w-[calc(100vw-2rem)] flex-col overflow-hidden p-0"
+                  >
+                    <div className="max-h-56 overflow-x-hidden overflow-y-auto p-1">
                       {functionOptions.map((option) => (
                         <DropdownMenuCheckboxItem
                           key={String(option.id)}
@@ -670,12 +687,14 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                           }
                           onSelect={(event) => event.preventDefault()}
                         >
-                          <span className="truncate">{option.name}</span>
+                          <span className="min-w-0 truncate">{option.name}</span>
                         </DropdownMenuCheckboxItem>
                       ))}
-                      {selectedFunctions.length > 0 && (
-                        <>
-                          <DropdownMenuSeparator />
+                    </div>
+                    {selectedFunctions.length > 0 && (
+                      <>
+                        <DropdownMenuSeparator className="m-0" />
+                        <div className="p-1">
                           <DropdownMenuItem
                             className="justify-center text-muted-foreground"
                             onSelect={() =>
@@ -685,15 +704,15 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                               }))
                             }
                           >
-                            Clear selection
+                            Clear selection ({selectedFunctions.length})
                           </DropdownMenuItem>
-                        </>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </Field>
-            </div>
+                        </div>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </Field>
 
             {!isCreate && (
               <div className="space-y-2">
