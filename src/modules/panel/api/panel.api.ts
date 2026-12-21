@@ -276,12 +276,9 @@ function normalizePanelItem(
 
   // Newer records split the numbers into mobile_no_1/mobile_no_2 and keep a
   // space-separated copy in mobile_no; older ones only have comma lists.
-  const mobileFromParts = [
-    pickText(raw, ['mobile_no_1', 'mobileNo1']),
-    pickText(raw, ['mobile_no_2', 'mobileNo2']),
-  ]
-    .filter(Boolean)
-    .join(', ')
+  const mobile1 = pickText(raw, ['mobile_no_1', 'mobileNo1'])
+  const mobile2 = pickText(raw, ['mobile_no_2', 'mobileNo2'])
+  const mobileFromParts = [mobile1, mobile2].filter(Boolean).join(', ')
 
   return {
     id,
@@ -290,6 +287,8 @@ function normalizePanelItem(
     ref: pickText(raw, REF_KEYS),
     name,
     mobile: mobileFromParts || pickText(raw, MOBILE_KEYS),
+    mobile1,
+    mobile2,
     status: parseApiStatus(raw.status) ?? fallbackStatus,
     inviteName: pickText(raw, ['invite_name', 'inviteName']),
     title: pickText(raw, ['title']),

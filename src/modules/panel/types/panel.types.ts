@@ -36,6 +36,10 @@ export interface PanelItem {
   name: string
   /** Comma-separated phone numbers as delivered by the API. */
   mobile?: string
+  /** First mobile slot from the API (mobile_no_1). */
+  mobile1?: string
+  /** Second mobile slot from the API (mobile_no_2). */
+  mobile2?: string
   status: PanelStatus
   /** Name the invite is addressed to; pre-filled from first + last name. */
   inviteName?: string

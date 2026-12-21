@@ -41,7 +41,7 @@ import {
 import {
   buildInviteMessage,
   buildSendLink,
-  splitMobileNumbers,
+  splitMobileSlots,
 } from '@/modules/panel/utils/invite'
 
 interface PanelEditPageProps {
@@ -105,7 +105,9 @@ function joinInviteName(firstName: string, lastName: string): string {
 }
 
 function toFormState(item: PanelItem): FormState {
-  const [mobileNo1 = '', mobileNo2 = ''] = splitMobileNumbers(item.mobile)
+  const fallbackSlots = splitMobileSlots(item.mobile)
+  const mobileNo1 = item.mobile1 ?? fallbackSlots[0] ?? ''
+  const mobileNo2 = item.mobile2 ?? fallbackSlots[1] ?? ''
   const fallbackName = joinInviteName(item.firstName, item.lastName ?? '')
   return {
     firstName: item.firstName,
@@ -245,14 +247,35 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
     }
   }, [functionsKey])
 
-  const sendMobiles = useMemo(() => {
+  const sendTargets = useMemo<
+    Array<{ slot: 1 | 2; mobile: string }>
+  >(() => {
     if (isCreate) {
-      return [form.mobileNo1, form.mobileNo2]
-        .map((value) => value.trim())
-        .filter(Boolean)
+      const targets: Array<{ slot: 1 | 2; mobile: string }> = []
+      const mobile1 = form.mobileNo1.trim()
+      const mobile2 = form.mobileNo2.trim()
+      if (mobile1) targets.push({ slot: 1, mobile: mobile1 })
+      if (mobile2) targets.push({ slot: 2, mobile: mobile2 })
+      return targets
     }
-    return splitMobileNumbers(details?.mobile ?? item?.mobile).slice(0, 2)
-  }, [isCreate, form.mobileNo1, form.mobileNo2, details?.mobile, item?.mobile])
+    const source = details ?? item
+    if (source?.mobile1 || source?.mobile2) {
+      const targets: Array<{ slot: 1 | 2; mobile: string }> = []
+      if (source.mobile1) targets.push({ slot: 1, mobile: source.mobile1 })
+      if (source.mobile2) targets.push({ slot: 2, mobile: source.mobile2 })
+      return targets
+    }
+    return splitMobileSlots(source?.mobile, 2).map((mobile, index) => ({
+      slot: index === 0 ? 1 : 2,
+      mobile,
+    }))
+  }, [
+    isCreate,
+    form.mobileNo1,
+    form.mobileNo2,
+    details,
+    item,
+  ])
 
   const errors = useMemo(() => {
     const next: Partial<
@@ -688,27 +711,25 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
               <p className="text-xs font-medium text-muted-foreground">
                 {isCreate ? 'Send invite' : 'Mobile numbers'}
               </p>
-              {sendMobiles.length === 0 ? (
+              {sendTargets.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-input bg-muted/20 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
                   {isCreate
                     ? 'Enter a mobile number above to send the invite.'
                     : 'This record has no mobile number.'}
                 </p>
               ) : (
-                sendMobiles.map((mobile, index) => {
+                sendTargets.map(({ slot, mobile }) => {
                   const sendType =
-                    index === 0
-                      ? form.mobile1SendType
-                      : form.mobile2SendType
+                    slot === 1 ? form.mobile1SendType : form.mobile2SendType
                   const setSendType = (type: SendType) =>
                     setForm((current) =>
-                      index === 0
+                      slot === 1
                         ? { ...current, mobile1SendType: type }
                         : { ...current, mobile2SendType: type },
                     )
                   return (
                     <div
-                      key={`${mobile}-${index}`}
+                      key={slot}
                       className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/30 p-2"
                     >
                       <span className="flex min-w-0 flex-1 items-center gap-2 px-1">
@@ -716,14 +737,19 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                           className="size-3.5 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
-                        <span className="truncate text-sm tabular-nums text-foreground">
-                          {mobile}
+                        <span className="min-w-0">
+                          <span className="block text-[10px] leading-tight text-muted-foreground">
+                            Mobile {slot}
+                          </span>
+                          <span className="block truncate text-sm tabular-nums text-foreground">
+                            {mobile}
+                          </span>
                         </span>
                       </span>
 
                       <div
                         role="radiogroup"
-                        aria-label={`Delivery method for ${mobile}`}
+                        aria-label={`Delivery method for mobile ${slot}: ${mobile}`}
                         className="flex shrink-0 rounded-lg bg-background p-0.5 ring-1 ring-border/70"
                       >
                         <SendTypeButton
@@ -745,7 +771,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                         size="icon"
                         variant="outline"
                         onClick={() => handleSend(mobile, sendType)}
-                        aria-label={`Send invite to ${mobile} by ${sendType === 'whatsapp' ? 'WhatsApp' : 'call'}`}
+                        aria-label={`Send invite to mobile ${slot} (${mobile}) by ${sendType === 'whatsapp' ? 'WhatsApp' : 'call'}`}
                         title={
                           sendType === 'whatsapp'
                             ? 'Open WhatsApp with the invite message'

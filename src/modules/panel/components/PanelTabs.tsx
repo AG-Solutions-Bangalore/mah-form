@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { TriangleAlert } from 'lucide-react'
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { Search, TriangleAlert, X } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { usePanelBoard } from '@/modules/panel/hooks'
@@ -11,6 +18,11 @@ import {
   type PanelStatus,
 } from '@/modules/panel/types'
 import { countByStatus } from '@/modules/panel/utils/panelBoard'
+import {
+  buildPanelSearchIndex,
+  parseSearchQuery,
+  searchPanelIndex,
+} from '@/modules/panel/utils/search'
 import { PanelList } from './PanelList'
 import { STATUS_META } from './statusMeta'
 
@@ -67,6 +79,29 @@ export function PanelTabs({
   const { items, isInitialLoading, listErrors } = usePanelBoard()
   const counts = useMemo(() => countByStatus(items), [items])
 
+  // Search: typing updates the input immediately while the filter runs in a
+  // deferred render; the index is built once per `items` change and cached
+  // per record, so each keystroke only scans pre-lowercased strings.
+  const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
+  const parsedQuery = useMemo(
+    () => parseSearchQuery(deferredQuery),
+    [deferredQuery],
+  )
+  const searchIndex = useMemo(() => buildPanelSearchIndex(items), [items])
+  const searchResult = useMemo(
+    () =>
+      parsedQuery.isEmpty
+        ? null
+        : searchPanelIndex(searchIndex, parsedQuery),
+    [searchIndex, parsedQuery],
+  )
+  const matchedIds = searchResult?.matchedIds ?? null
+  const displayCounts = searchResult?.counts ?? counts
+  const searchTerm = searchResult ? deferredQuery.trim() : ''
+
+  const handleClearSearch = useCallback(() => setQuery(''), [])
+
   // Keep the URL in sync on first load and follow browser back/forward.
   const initialTabRef = useRef(activeTab)
   useEffect(() => {
@@ -92,6 +127,45 @@ export function PanelTabs({
       onValueChange={handleTabChange}
       className="w-full"
     >
+      <div role="search" className="relative mb-3">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && query !== '') {
+              event.preventDefault()
+              setQuery('')
+            }
+          }}
+          placeholder="Search name, mobile, ref or function"
+          aria-label="Search panels"
+          autoComplete="off"
+          spellCheck={false}
+          className="h-10 w-full rounded-xl border border-input bg-background pl-9 pr-10 text-sm text-foreground shadow-sm outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 [&::-webkit-search-cancel-button]:appearance-none"
+        />
+        {query !== '' && (
+          <button
+            type="button"
+            onClick={handleClearSearch}
+            aria-label="Clear search"
+            title="Clear search"
+            className="absolute right-1.5 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <p className="sr-only" role="status">
+        {searchResult
+          ? `${searchResult.total} matching card${searchResult.total === 1 ? '' : 's'}`
+          : ''}
+      </p>
+
       <TabsList className="relative grid h-12 w-full grid-cols-3 rounded-2xl border-0 bg-muted/70 p-1 shadow-none outline-none">
         {/* Sliding active-tab indicator */}
         <span
@@ -103,7 +177,8 @@ export function PanelTabs({
         {PANEL_TABS.map((tab) => {
           const meta = STATUS_META[tab.status]
           const Icon = meta.icon
-          const count = counts[tab.status]
+          const count = displayCounts[tab.status]
+          const total = counts[tab.status]
           const hasError = listErrors[tab.status] !== undefined
           return (
             <TabsTrigger
@@ -124,7 +199,7 @@ export function PanelTabs({
                   aria-hidden="true"
                   className="inline-flex h-4.5 min-w-4.5 animate-pulse items-center justify-center rounded-full bg-foreground/[0.08]"
                 />
-              ) : hasError && count === 0 ? (
+              ) : hasError && total === 0 ? (
                 <span
                   aria-hidden="true"
                   title="List endpoint unavailable"
@@ -135,6 +210,11 @@ export function PanelTabs({
               ) : (
                 <span
                   key={count}
+                  title={
+                    searchResult
+                      ? `${count} match${count === 1 ? '' : 'es'} of ${total}`
+                      : undefined
+                  }
                   className={cn(
                     'inline-flex h-4.5 min-w-4.5 shrink-0 animate-count-pop items-center justify-center rounded-full bg-foreground/[0.06] px-1 text-[10px] font-semibold leading-none tabular-nums text-muted-foreground transition-colors duration-200',
                     meta.activeCount,
@@ -154,7 +234,13 @@ export function PanelTabs({
           value={tab.status}
           className="mt-3 animate-tab-panel"
         >
-          <PanelList status={tab.status} onEditCard={onEditCard} />
+          <PanelList
+            status={tab.status}
+            onEditCard={onEditCard}
+            matchedIds={matchedIds}
+            searchTerm={searchTerm}
+            onClearSearch={handleClearSearch}
+          />
         </TabsContent>
       ))}
     </Tabs>

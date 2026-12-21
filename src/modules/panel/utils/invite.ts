@@ -5,40 +5,72 @@ import type { SendType } from '@/modules/panel/types'
  * pre-filled when a number is sent an invite through WhatsApp.
  */
 export function buildInviteMessage({
-  title,
   inviteName,
-  functionName,
 }: {
   title?: string
   inviteName?: string
   functionName?: string
 }): string {
-  const name = [title, inviteName]
-    .map((part) => part?.trim())
+  const name = inviteName?.trim()
+  return `Dear ${name ? `${name} ` : ''}Ji your Invited from Mahavir`
+}
+
+function cleanMobilePart(part: string): string {
+  return part
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim()
+}
+
+/**
+ * The API stores numbers in three shapes:
+ * - comma-separated legacy lists: "98450...,08026..."
+ * - split columns mobile_no_1 / mobile_no_2
+ * - a space-separated pair in mobile_no: "+919304922632 +919304922632"
+ *
+ * A single formatted number like "+91 98765 43210" also contains spaces,
+ * so whitespace is only treated as a separator when every chunk holds a
+ * full number (6+ digits).
+ */
+function parseMobileList(value?: string): string[] {
+  if (!value) return []
+  const commaParts = value
+    .split(',')
+    .map(cleanMobilePart)
     .filter(Boolean)
-    .join(' ')
-  const functionText = functionName?.trim()
-    ? ` to ${functionName.trim()}`
-    : ''
-  const salutation = name ? `Hello ${name}` : 'Hello'
-  return `${salutation}, you are cordially invited${functionText}. Kindly confirm your presence. Thank you!`
+  if (commaParts.length !== 1) return commaParts
+
+  const only = commaParts[0] as string
+  if (!/\s/.test(only)) return [only]
+  const tokens = only.split(/\s+/).filter(Boolean)
+  if (
+    tokens.length >= 2 &&
+    tokens.every((token) => token.replace(/\D/g, '').length >= 6)
+  ) {
+    return tokens
+  }
+  return [only]
 }
 
 /** "98450...,08026..." -> ["98450...", "08026..."]; strips stray quotes. */
 export function splitMobileNumbers(value?: string): string[] {
-  if (!value) return []
   const seen = new Set<string>()
   const numbers: string[] = []
-  for (const part of value.split(',')) {
-    const number = part
-      .trim()
-      .replace(/^['"]+|['"]+$/g, '')
-      .trim()
-    if (!number || seen.has(number)) continue
+  for (const number of parseMobileList(value)) {
+    if (seen.has(number)) continue
     seen.add(number)
     numbers.push(number)
   }
   return numbers
+}
+
+/**
+ * Splits mobile numbers by position without de-duplicating, so two slots
+ * holding the same number stay separate. Used by the edit form where
+ * mobile_1_send_type and mobile_2_send_type are configured independently.
+ */
+export function splitMobileSlots(value?: string, max = 2): string[] {
+  return parseMobileList(value).slice(0, max)
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Inbox, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Inbox, RefreshCw, SearchX, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,19 +32,29 @@ function viewTransitionName(id: PanelItem['id']): string {
 export function PanelList({
   status,
   onEditCard,
+  matchedIds = null,
+  searchTerm = '',
+  onClearSearch,
 }: {
   status: PanelStatus
   /** Opens the invite editor; only wired on Invite tab cards. */
   onEditCard?: (item: PanelItem) => void
+  /** Ids that match the active search; null means no search is active. */
+  matchedIds?: ReadonlySet<string> | null
+  /** Normalized search text shown in the empty state. */
+  searchTerm?: string
+  onClearSearch?: () => void
 }) {
   const { items, isInitialLoading, isRefreshing, listErrors, moveItem, refresh } =
     usePanelBoard()
 
   const tab = PANEL_TABS.find((definition) => definition.status === status)
-  const list = useMemo(
-    () => items.filter((item) => item.status === status),
-    [items, status],
-  )
+  const list = useMemo(() => {
+    const byStatus = items.filter((item) => item.status === status)
+    if (!matchedIds) return byStatus
+    return byStatus.filter((item) => matchedIds.has(String(item.id)))
+  }, [items, status, matchedIds])
+  const isSearching = matchedIds !== null
   const leftTarget = getSwipeTarget(status, 'left')
   const rightTarget = getSwipeTarget(status, 'right')
   const listError = listErrors[status]
@@ -177,17 +187,43 @@ export function PanelList({
           </Button>
         </div>
       ) : list.length === 0 ? (
-        <div className="flex animate-card-in flex-col items-center rounded-2xl border border-dashed border-input bg-card/70 px-5 py-10 text-center backdrop-blur-sm">
-          <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <Inbox className="size-5" aria-hidden="true" />
-          </span>
-          <p className="mt-3 text-sm font-semibold text-foreground">
-            {tab?.emptyTitle ?? `No ${status} panels`}
-          </p>
-          <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-            {tab?.emptyHint ?? 'Move a card here from another tab.'}
-          </p>
-        </div>
+        isSearching ? (
+          <div className="flex animate-card-in flex-col items-center rounded-2xl border border-dashed border-input bg-card/70 px-5 py-10 text-center backdrop-blur-sm">
+            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <SearchX className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 text-sm font-semibold text-foreground">
+              No matches for &ldquo;{searchTerm}&rdquo;
+            </p>
+            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
+              No {status} cards match. The other tabs show their match counts
+              above.
+            </p>
+            {onClearSearch && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-4 h-8 gap-1.5 rounded-xl px-3 text-xs"
+                onClick={onClearSearch}
+              >
+                Clear search
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="flex animate-card-in flex-col items-center rounded-2xl border border-dashed border-input bg-card/70 px-5 py-10 text-center backdrop-blur-sm">
+            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <Inbox className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 text-sm font-semibold text-foreground">
+              {tab?.emptyTitle ?? `No ${status} panels`}
+            </p>
+            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
+              {tab?.emptyHint ?? 'Move a card here from another tab.'}
+            </p>
+          </div>
+        )
       ) : (
         <ul
           ref={listRef}
