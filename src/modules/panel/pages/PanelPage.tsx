@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { cn } from '@/lib/utils'
-import { PanelDashboard, PanelTabs } from '@/modules/panel/components'
+import { PanelTabs } from '@/modules/panel/components'
 import { usePanelBoard } from '@/modules/panel/hooks'
 import { PanelBoardProvider } from '@/modules/panel/store/PanelBoardProvider'
 import type { PanelItem } from '@/modules/panel/types'
@@ -81,8 +81,6 @@ function PanelBoardContent() {
           <ThemeToggle />
         </div>
       </header>
-
-      <PanelDashboard />
 
       <PanelTabs onEditCard={handleEditCard} />
     </main>
