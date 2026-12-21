@@ -13,7 +13,7 @@ import { countByStatus } from '@/modules/panel/utils/panelBoard'
 import { PanelList } from './PanelList'
 import { STATUS_META } from './statusMeta'
 
-const TAB_STORAGE_KEY = 'mah-form.active-tab'
+const TAB_STORAGE_KEY = 'mah-form.active-tab-v2'
 
 function readStoredTab(): PanelStatus | null {
   try {
@@ -44,7 +44,7 @@ function writeTabToUrl(status: PanelStatus): void {
   window.history.replaceState(window.history.state, '', url)
 }
 
-/** URL param first, then the saved tab, then Pending. */
+/** URL param first, then the saved tab, then Invite. */
 function resolveInitialTab(): PanelStatus {
   const urlTab = readTabFromUrl()
   if (urlTab) writeStoredTab(urlTab)
@@ -52,7 +52,7 @@ function resolveInitialTab(): PanelStatus {
 }
 
 /**
- * Three status tabs; Pending is active on first load.
+ * Three status tabs; Invite is active on first load.
  * The active tab lives in the URL (?tab=Invite) and is mirrored to
  * localStorage, so refreshing or reopening the page keeps the same tab.
  */

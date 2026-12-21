@@ -3,7 +3,7 @@ export const PANEL_STATUSES = ['Not Required', 'Pending', 'Invite'] as const
 export type PanelStatus = (typeof PANEL_STATUSES)[number]
 
 /** Tab that is active when the page loads. */
-export const DEFAULT_PANEL_STATUS: PanelStatus = 'Pending'
+export const DEFAULT_PANEL_STATUS: PanelStatus = 'Invite'
 
 export type SwipeDirection = 'left' | 'right'
 
@@ -34,7 +34,7 @@ export interface PanelTabDefinition {
   emptyHint: string
 }
 
-/** Tabs in display order. Pending is listed in the middle but opened by default. */
+/** Tabs in display order. Invite is listed last but opened by default. */
 export const PANEL_TABS: readonly PanelTabDefinition[] = [
   {
     status: 'Not Required',
