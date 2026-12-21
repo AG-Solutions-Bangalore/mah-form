@@ -22,6 +22,14 @@ import {
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import {
@@ -154,6 +162,22 @@ function toCreatePayload(form: FormState): CreateInvitePayload {
 
 function digitsOnly(value: string): string {
   return value.replace(/\D/g, '')
+}
+
+function parseFunctionNames(value: string): string[] {
+  const seen = new Set<string>()
+  const names: string[] = []
+  for (const part of value.split(',')) {
+    const trimmed = part.trim()
+    if (!trimmed || seen.has(trimmed)) continue
+    seen.add(trimmed)
+    names.push(trimmed)
+  }
+  return names
+}
+
+function formatFunctionNames(names: string[]): string {
+  return names.join(', ')
 }
 
 /**
@@ -315,16 +339,31 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
     : sendTargets.length > 0
   const canFinish = isValid && hasMobile
 
+  const selectedFunctions = useMemo(
+    () => parseFunctionNames(form.functionName),
+    [form.functionName],
+  )
+
   const functionOptions = useMemo(() => {
     const options = [...(functions ?? [])]
-    if (
-      form.functionName &&
-      !options.some((option) => option.name === form.functionName)
-    ) {
-      options.unshift({ id: 'current', name: form.functionName })
+    const known = new Set(options.map((option) => option.name))
+    for (const name of selectedFunctions) {
+      if (known.has(name)) continue
+      known.add(name)
+      options.unshift({ id: `current-${name}`, name })
     }
     return options
-  }, [functions, form.functionName])
+  }, [functions, selectedFunctions])
+
+  const handleToggleFunction = useCallback((name: string) => {
+    setForm((current) => {
+      const selected = parseFunctionNames(current.functionName)
+      const next = selected.includes(name)
+        ? selected.filter((entry) => entry !== name)
+        : [...selected, name]
+      return { ...current, functionName: formatFunctionNames(next) }
+    })
+  }, [])
 
   const functionsUnavailable =
     !functionsLoading && (functionsError !== null || functions === null)
@@ -564,7 +603,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                 htmlFor="invite-function"
                 hint={
                   functionsUnavailable
-                    ? 'Function list unavailable — type the name.'
+                    ? 'Function list unavailable — separate names with commas.'
                     : 'Optional.'
                 }
               >
@@ -581,7 +620,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                           functionName: event.target.value,
                         }))
                       }
-                      placeholder="Function name"
+                      placeholder="Function names"
                       className={FIELD_CLASS}
                     />
                     <button
@@ -595,30 +634,63 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                     </button>
                   </div>
                 ) : (
-                  <div className="relative">
-                    <select
-                      id="invite-function"
-                      value={form.functionName}
-                      onChange={(event) =>
-                        setForm((current) => ({
-                          ...current,
-                          functionName: event.target.value,
-                        }))
-                      }
-                      className={cn(FIELD_CLASS, 'appearance-none pr-9')}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        id="invite-function"
+                        type="button"
+                        className={cn(
+                          FIELD_CLASS,
+                          'flex items-center justify-between gap-2 text-left',
+                          selectedFunctions.length === 0 &&
+                            'text-muted-foreground',
+                        )}
+                      >
+                        <span className="min-w-0 truncate">
+                          {selectedFunctions.length > 0
+                            ? selectedFunctions.join(', ')
+                            : 'No function'}
+                        </span>
+                        <ChevronDown
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="start"
+                      className="max-h-60 w-[var(--radix-dropdown-menu-trigger-width)] min-w-44 overflow-y-auto"
                     >
-                      <option value="">No function</option>
                       {functionOptions.map((option) => (
-                        <option key={String(option.id)} value={option.name}>
-                          {option.name}
-                        </option>
+                        <DropdownMenuCheckboxItem
+                          key={String(option.id)}
+                          checked={selectedFunctions.includes(option.name)}
+                          onCheckedChange={() =>
+                            handleToggleFunction(option.name)
+                          }
+                          onSelect={(event) => event.preventDefault()}
+                        >
+                          <span className="truncate">{option.name}</span>
+                        </DropdownMenuCheckboxItem>
                       ))}
-                    </select>
-                    <ChevronDown
-                      className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  </div>
+                      {selectedFunctions.length > 0 && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="justify-center text-muted-foreground"
+                            onSelect={() =>
+                              setForm((current) => ({
+                                ...current,
+                                functionName: '',
+                              }))
+                            }
+                          >
+                            Clear selection
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
               </Field>
             </div>
