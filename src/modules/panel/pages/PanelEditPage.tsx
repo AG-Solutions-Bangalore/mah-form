@@ -11,12 +11,12 @@ import {
   ChevronDown,
   Loader2,
   MessageCircle,
+  Minus,
   Phone,
   PhoneCall,
   Plus,
   RefreshCw,
   Save,
-  Send,
   TriangleAlert,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -136,13 +136,14 @@ function toEditPayload(form: FormState): PanelEditPayload {
 }
 
 function toCreatePayload(form: FormState): CreateInvitePayload {
+  const inviteName = form.inviteName.trim()
   return {
-    firstName: form.firstName.trim(),
+    firstName: inviteName,
     lastName: form.lastName.trim(),
     ref: form.ref.trim(),
     mobileNo1: form.mobileNo1.trim(),
     mobileNo2: form.mobileNo2.trim(),
-    inviteName: form.inviteName.trim(),
+    inviteName,
     title: form.title,
     functionName: form.functionName.trim(),
     noOfPeople: Math.max(1, Number.parseInt(form.noOfPeople, 10) || 1),
@@ -176,7 +177,6 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
   const [form, setForm] = useState<FormState>(() =>
     item ? toFormState(item) : EMPTY_FORM,
   )
-  const [inviteNameTouched, setInviteNameTouched] = useState(!isCreate)
   const [attempted, setAttempted] = useState(false)
   const [saving, setSaving] = useState<'save' | 'finish' | 'create' | null>(
     null,
@@ -280,14 +280,11 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
   const errors = useMemo(() => {
     const next: Partial<
       Record<
-        'firstName' | 'mobileNo1' | 'mobileNo2' | 'inviteName' | 'noOfPeople',
+        'mobileNo1' | 'mobileNo2' | 'inviteName' | 'noOfPeople',
         string
       >
     > = {}
     if (isCreate) {
-      if (!form.firstName.trim()) {
-        next.firstName = 'Enter the first name.'
-      }
       const mobile1Digits = digitsOnly(form.mobileNo1)
       const mobile2Digits = digitsOnly(form.mobileNo2)
       if (!mobile1Digits && !mobile2Digits) {
@@ -332,19 +329,6 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
   const functionsUnavailable =
     !functionsLoading && (functionsError !== null || functions === null)
 
-  const handleNamePartChange = useCallback(
-    (part: 'firstName' | 'lastName', value: string) => {
-      setForm((current) => {
-        const next = { ...current, [part]: value }
-        if (!inviteNameTouched) {
-          next.inviteName = joinInviteName(next.firstName, next.lastName)
-        }
-        return next
-      })
-    },
-    [inviteNameTouched],
-  )
-
   const handleSend = useCallback(
     (mobile: string, sendType: SendType) => {
       const link = buildSendLink(mobile, sendType, buildInviteMessage(form))
@@ -356,6 +340,15 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
     },
     [form],
   )
+
+  const handlePeopleStep = useCallback((delta: -1 | 1) => {
+    setForm((current) => {
+      const value = Math.max(1, (Number.parseInt(current.noOfPeople, 10) || 1) + delta)
+      return { ...current, noOfPeople: String(value) }
+    })
+  }, [])
+
+  const peopleCount = Math.max(1, Number.parseInt(form.noOfPeople, 10) || 1)
 
   const submit = useCallback(
     async (mode: 'save' | 'finish' | 'create') => {
@@ -465,55 +458,28 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
       ) : (
         <Card className="animate-card-in overflow-hidden">
           <div className="space-y-4 px-4 py-4 sm:px-5">
+            <Field
+              label="Invite name"
+              htmlFor="invite-name"
+              error={attempted ? errors.inviteName : undefined}
+            >
+              <input
+                id="invite-name"
+                value={form.inviteName}
+                onChange={(event) => {
+                  setForm((current) => ({
+                    ...current,
+                    inviteName: event.target.value,
+                  }))
+                }}
+                placeholder="Name to invite"
+                autoComplete="name"
+                className={FIELD_CLASS}
+              />
+            </Field>
+
             {isCreate && (
               <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field
-                    label="First name"
-                    htmlFor="invite-first-name"
-                    error={attempted ? errors.firstName : undefined}
-                  >
-                    <input
-                      id="invite-first-name"
-                      value={form.firstName}
-                      onChange={(event) =>
-                        handleNamePartChange('firstName', event.target.value)
-                      }
-                      placeholder="First name"
-                      autoComplete="off"
-                      className={FIELD_CLASS}
-                    />
-                  </Field>
-                  <Field label="Last name" htmlFor="invite-last-name">
-                    <input
-                      id="invite-last-name"
-                      value={form.lastName}
-                      onChange={(event) =>
-                        handleNamePartChange('lastName', event.target.value)
-                      }
-                      placeholder="Last name"
-                      autoComplete="off"
-                      className={FIELD_CLASS}
-                    />
-                  </Field>
-                </div>
-
-                <Field label="Ref" htmlFor="invite-ref" hint="Optional.">
-                  <input
-                    id="invite-ref"
-                    value={form.ref}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        ref: event.target.value,
-                      }))
-                    }
-                    placeholder="Reference"
-                    autoComplete="off"
-                    className={FIELD_CLASS}
-                  />
-                </Field>
-
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field
                     label="Mobile no. 1"
@@ -564,32 +530,6 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                 <div className="h-px bg-border/60" />
               </>
             )}
-
-            <Field
-              label="Invite name"
-              htmlFor="invite-name"
-              error={attempted ? errors.inviteName : undefined}
-              hint={
-                isCreate
-                  ? 'Filled from first and last name; edit it if needed.'
-                  : undefined
-              }
-            >
-              <input
-                id="invite-name"
-                value={form.inviteName}
-                onChange={(event) => {
-                  if (isCreate) setInviteNameTouched(true)
-                  setForm((current) => ({
-                    ...current,
-                    inviteName: event.target.value,
-                  }))
-                }}
-                placeholder="Name to invite"
-                autoComplete="name"
-                className={FIELD_CLASS}
-              />
-            </Field>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Title" htmlFor="invite-title">
@@ -683,136 +623,127 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
               </Field>
             </div>
 
-            <Field
-              label="No. of people"
-              htmlFor="invite-people"
-              error={attempted ? errors.noOfPeople : undefined}
-              hint="Only numbers, minimum 1."
-            >
-              <input
-                id="invite-people"
-                type="number"
-                min={1}
-                step={1}
-                inputMode="numeric"
-                value={form.noOfPeople}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    noOfPeople: event.target.value.replace(/[^\d]/g, ''),
-                  }))
-                }
-                onBlur={() =>
-                  setForm((current) => ({
-                    ...current,
-                    noOfPeople: current.noOfPeople || '1',
-                  }))
-                }
-                className={cn(
-                  FIELD_CLASS,
-                  '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
-                )}
-              />
-            </Field>
-
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">
-                {isCreate ? 'Send invite' : 'Mobile numbers'}
-              </p>
-              {sendTargets.length === 0 ? (
-                <div className="space-y-1.5">
-                  <p className="rounded-xl border border-dashed border-input bg-muted/20 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
-                    {isCreate
-                      ? 'Enter a mobile number above to send the invite.'
-                      : 'This record has no mobile number.'}
-                  </p>
-                  {attempted && !isCreate && !hasMobile && (
-                    <p className="text-[11px] leading-relaxed text-destructive">
-                      Mobile 1 or Mobile 2 is required to finish.
+            {!isCreate && (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Mobile numbers
+                </p>
+                {sendTargets.length === 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="rounded-xl border border-dashed border-input bg-muted/20 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
+                      This record has no mobile number.
                     </p>
-                  )}
-                </div>
-              ) : (
-                sendTargets.map(({ slot, mobile }) => {
-                  const sendType =
-                    slot === 1 ? form.mobile1SendType : form.mobile2SendType
-                  const setSendType = (type: SendType) =>
-                    setForm((current) =>
-                      slot === 1
-                        ? { ...current, mobile1SendType: type }
-                        : { ...current, mobile2SendType: type },
-                    )
-                  return (
-                    <div
-                      key={slot}
-                      className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/30 p-2"
-                    >
-                      <span className="flex min-w-0 flex-1 items-center gap-2 px-1">
-                        <Phone
-                          className="size-3.5 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0">
-                          <span className="block text-[10px] leading-tight text-muted-foreground">
-                            Mobile {slot}
-                          </span>
-                          <span className="block truncate text-sm tabular-nums text-foreground">
-                            {mobile}
+                    {attempted && !hasMobile && (
+                      <p className="text-[11px] leading-relaxed text-destructive">
+                        Mobile 1 or Mobile 2 is required to finish.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  sendTargets.map(({ slot, mobile }) => {
+                    const triggerSend = (type: SendType) => {
+                      setForm((current) =>
+                        slot === 1
+                          ? { ...current, mobile1SendType: type }
+                          : { ...current, mobile2SendType: type },
+                      )
+                      handleSend(mobile, type)
+                    }
+                    return (
+                      <div
+                        key={slot}
+                        className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/30 p-2"
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-2 px-1">
+                          <Phone
+                            className="size-3.5 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0">
+                            <span className="block text-[10px] leading-tight text-muted-foreground">
+                              Mobile {slot}
+                            </span>
+                            <span className="block truncate text-sm tabular-nums text-foreground">
+                              {mobile}
+                            </span>
                           </span>
                         </span>
-                      </span>
 
-                      <div
-                        role="radiogroup"
-                        aria-label={`Delivery method for mobile ${slot}: ${mobile}`}
-                        className="flex shrink-0 rounded-lg bg-background p-0.5 ring-1 ring-border/70"
-                      >
-                        <SendTypeButton
-                          active={sendType === 'whatsapp'}
-                          icon={MessageCircle}
-                          label="WhatsApp"
-                          onClick={() => setSendType('whatsapp')}
-                        />
-                        <SendTypeButton
-                          active={sendType === 'call'}
-                          icon={PhoneCall}
-                          label="Call"
-                          onClick={() => setSendType('call')}
-                        />
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => triggerSend('whatsapp')}
+                            aria-label={`Open WhatsApp for mobile ${slot} (${mobile})`}
+                            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs text-invite hover:border-invite/40 hover:bg-invite-soft hover:text-invite"
+                          >
+                            <MessageCircle
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                            WhatsApp
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => triggerSend('call')}
+                            aria-label={`Call mobile ${slot} (${mobile})`}
+                            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs"
+                          >
+                            <PhoneCall className="size-3.5" aria-hidden="true" />
+                            Call
+                          </Button>
+                        </div>
                       </div>
-
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="outline"
-                        onClick={() => handleSend(mobile, sendType)}
-                        aria-label={`Send invite to mobile ${slot} (${mobile}) by ${sendType === 'whatsapp' ? 'WhatsApp' : 'call'}`}
-                        title={
-                          sendType === 'whatsapp'
-                            ? 'Open WhatsApp with the invite message'
-                            : 'Call this number'
-                        }
-                        className="size-8 shrink-0 rounded-lg"
-                      >
-                        <Send className="size-3.5" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  )
-                })
-              )}
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                WhatsApp opens the default invite message; Call dials the
-                number.
-              </p>
-            </div>
+                    )
+                  })
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-col gap-2 border-t border-border/70 bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              {isCreate
-                ? 'Create invite adds this record to the Invite list.'
-                : 'Finish saves the details and marks this invite as Invited.'}
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-muted/30 px-4 py-3 sm:px-5">
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="invite-people"
+                className="text-xs font-medium text-muted-foreground"
+              >
+                People
+              </label>
+              <div className="flex h-9 w-fit items-center rounded-xl border border-input bg-background p-0.5 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => handlePeopleStep(-1)}
+                  disabled={peopleCount <= 1}
+                  aria-label="Decrease number of people"
+                  className="inline-flex size-8 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <Minus className="size-3.5" aria-hidden="true" />
+                </button>
+                <output
+                  id="invite-people"
+                  aria-live="polite"
+                  className="min-w-8 px-1.5 text-center text-sm font-semibold tabular-nums text-foreground"
+                >
+                  {peopleCount}
+                </output>
+                <button
+                  type="button"
+                  onClick={() => handlePeopleStep(1)}
+                  aria-label="Increase number of people"
+                  className="inline-flex size-8 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              {attempted && errors.noOfPeople && (
+                <p className="text-[11px] leading-relaxed text-destructive">
+                  {errors.noOfPeople}
+                </p>
+              )}
+            </div>
             <div className="flex gap-2">
               {isCreate ? (
                 <Button
@@ -906,36 +837,6 @@ function Field({
         </p>
       ) : null}
     </div>
-  )
-}
-
-function SendTypeButton({
-  active,
-  icon: Icon,
-  label,
-  onClick,
-}: {
-  active: boolean
-  icon: typeof MessageCircle
-  label: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={active}
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-        active
-          ? 'bg-invite-soft text-invite shadow-sm'
-          : 'text-muted-foreground hover:text-foreground',
-      )}
-    >
-      <Icon className="size-3" aria-hidden="true" />
-      {label}
-    </button>
   )
 }
 

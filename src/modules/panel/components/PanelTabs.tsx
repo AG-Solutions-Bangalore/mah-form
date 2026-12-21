@@ -27,11 +27,16 @@ import { PanelList } from './PanelList'
 import { STATUS_META } from './statusMeta'
 
 const TAB_STORAGE_KEY = 'mah-form.active-tab-v2'
+const VISIBLE_PANEL_TABS = PANEL_TABS.filter((tab) => tab.status !== 'Pending')
+
+function toVisibleTab(status: PanelStatus | null): PanelStatus | null {
+  return status && status !== 'Pending' ? status : null
+}
 
 function readStoredTab(): PanelStatus | null {
   try {
     const value = window.localStorage.getItem(TAB_STORAGE_KEY)
-    return isPanelStatus(value) ? value : null
+    return isPanelStatus(value) ? toVisibleTab(value) : null
   } catch {
     return null
   }
@@ -47,7 +52,7 @@ function writeStoredTab(status: PanelStatus): void {
 
 function readTabFromUrl(): PanelStatus | null {
   const value = new URLSearchParams(window.location.search).get('tab')
-  return isPanelStatus(value) ? value : null
+  return isPanelStatus(value) ? toVisibleTab(value) : null
 }
 
 function writeTabToUrl(status: PanelStatus): void {
@@ -65,7 +70,7 @@ function resolveInitialTab(): PanelStatus {
 }
 
 /**
- * Four status tabs; Invite is active on first load.
+ * Three visible status tabs (Pending is hidden); Invite is active on first load.
  * The active tab lives in the URL (?tab=Invite) and is mirrored to
  * localStorage, so refreshing or reopening the page keeps the same tab.
  */
@@ -75,7 +80,9 @@ export function PanelTabs({
   onEditCard?: (item: PanelItem) => void
 }) {
   const [activeTab, setActiveTab] = useState<PanelStatus>(resolveInitialTab)
-  const activeIndex = PANEL_TABS.findIndex((tab) => tab.status === activeTab)
+  const activeIndex = VISIBLE_PANEL_TABS.findIndex(
+    (tab) => tab.status === activeTab,
+  )
   const { items, isInitialLoading, listErrors } = usePanelBoard()
   const counts = useMemo(() => countByStatus(items), [items])
 
@@ -115,7 +122,7 @@ export function PanelTabs({
   }, [])
 
   const handleTabChange = useCallback((value: string) => {
-    if (!isPanelStatus(value)) return
+    if (!isPanelStatus(value) || value === 'Pending') return
     setActiveTab(value)
     writeStoredTab(value)
     writeTabToUrl(value)
@@ -166,15 +173,15 @@ export function PanelTabs({
           : ''}
       </p>
 
-      <TabsList className="relative grid h-12 w-full grid-cols-4 rounded-2xl border-0 bg-muted/70 p-1 shadow-none outline-none">
+      <TabsList className="relative grid h-12 w-full grid-cols-3 rounded-2xl border-0 bg-muted/70 p-1 shadow-none outline-none">
         {/* Sliding active-tab indicator */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%_-_0.5rem)/4)] rounded-xl bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.14)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-secondary dark:shadow-none"
+          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%_-_0.5rem)/3)] rounded-xl bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_4px_10px_-4px_rgba(15,23,42,0.14)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-secondary dark:shadow-none"
           style={{ transform: `translateX(${activeIndex * 100}%)` }}
         />
 
-        {PANEL_TABS.map((tab) => {
+        {VISIBLE_PANEL_TABS.map((tab) => {
           const meta = STATUS_META[tab.status]
           const Icon = meta.icon
           const count = displayCounts[tab.status]
@@ -231,7 +238,7 @@ export function PanelTabs({
         })}
       </TabsList>
 
-      {PANEL_TABS.map((tab) => (
+      {VISIBLE_PANEL_TABS.map((tab) => (
         <TabsContent
           key={tab.status}
           value={tab.status}
