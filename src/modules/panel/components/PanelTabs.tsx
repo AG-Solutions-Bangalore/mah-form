@@ -7,6 +7,7 @@ import {
   DEFAULT_PANEL_STATUS,
   PANEL_TABS,
   isPanelStatus,
+  type PanelItem,
   type PanelStatus,
 } from '@/modules/panel/types'
 import { countByStatus } from '@/modules/panel/utils/panelBoard'
@@ -56,7 +57,11 @@ function resolveInitialTab(): PanelStatus {
  * The active tab lives in the URL (?tab=Invite) and is mirrored to
  * localStorage, so refreshing or reopening the page keeps the same tab.
  */
-export function PanelTabs() {
+export function PanelTabs({
+  onEditCard,
+}: {
+  onEditCard?: (item: PanelItem) => void
+}) {
   const [activeTab, setActiveTab] = useState<PanelStatus>(resolveInitialTab)
   const activeIndex = PANEL_TABS.findIndex((tab) => tab.status === activeTab)
   const { items, isInitialLoading, listErrors } = usePanelBoard()
@@ -149,7 +154,7 @@ export function PanelTabs() {
           value={tab.status}
           className="mt-3 animate-tab-panel"
         >
-          <PanelList status={tab.status} />
+          <PanelList status={tab.status} onEditCard={onEditCard} />
         </TabsContent>
       ))}
     </Tabs>

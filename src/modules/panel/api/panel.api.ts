@@ -1,8 +1,14 @@
-import type {
-  PanelId,
-  PanelItem,
-  PanelStatus,
-  UpdatePanelStatusResponse,
+import {
+  INVITED_PANEL_STATUS,
+  type CreateInvitePayload,
+  type PanelApiStatus,
+  type PanelEditPayload,
+  type PanelFunctionOption,
+  type PanelId,
+  type PanelItem,
+  type PanelStatus,
+  type SendType,
+  type UpdatePanelStatusResponse,
 } from '@/modules/panel/types'
 
 const DEFAULT_API_BASE_URL = 'https://agsdemo.in/taskapi/public/api/'
@@ -55,8 +61,23 @@ function toPanelId(value: unknown): PanelId | undefined {
   return undefined
 }
 
+function toPositiveInt(value: unknown): number | undefined {
+  const text = toText(value)
+  if (!text) return undefined
+  const parsed = Number.parseInt(text, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
+}
+
+function parseSendType(value: unknown): SendType | undefined {
+  const text = toText(value)?.toLowerCase().replace(/[\s_-]+/g, '')
+  if (!text) return undefined
+  if (text === 'whatsapp' || text === 'wa') return 'whatsapp'
+  if (text === 'call' || text === 'phone') return 'call'
+  return undefined
+}
+
 interface RequestOptions {
-  method?: 'GET' | 'PUT'
+  method?: 'GET' | 'POST' | 'PUT'
   body?: string
   contentType?: string
   signal?: AbortSignal
@@ -253,14 +274,33 @@ function normalizePanelItem(
     rawName ||
     safeFirstName
 
+  // Newer records split the numbers into mobile_no_1/mobile_no_2 and keep a
+  // space-separated copy in mobile_no; older ones only have comma lists.
+  const mobileFromParts = [
+    pickText(raw, ['mobile_no_1', 'mobileNo1']),
+    pickText(raw, ['mobile_no_2', 'mobileNo2']),
+  ]
+    .filter(Boolean)
+    .join(', ')
+
   return {
     id,
     firstName: safeFirstName,
     lastName,
     ref: pickText(raw, REF_KEYS),
     name,
-    mobile: pickText(raw, MOBILE_KEYS),
+    mobile: mobileFromParts || pickText(raw, MOBILE_KEYS),
     status: parseApiStatus(raw.status) ?? fallbackStatus,
+    inviteName: pickText(raw, ['invite_name', 'inviteName']),
+    title: pickText(raw, ['title']),
+    functionName: pickText(raw, ['function_name', 'functionName']),
+    noOfPeople: toPositiveInt(raw.no_of_people ?? raw.noOfPeople),
+    mobile1SendType: parseSendType(
+      raw.mobile_1_send_type ?? raw.mobile1SendType,
+    ),
+    mobile2SendType: parseSendType(
+      raw.mobile_2_send_type ?? raw.mobile2SendType,
+    ),
   }
 }
 
@@ -289,7 +329,147 @@ export async function fetchPanelList(
 }
 
 /**
- * PUT panel-update-status/{id} with `status` = Pending | Invite | Not Required.
+ * GET panel-pending-list/Invited — the finished invites.
+ * They are not a board tab; they only feed the "people going" summary.
+ */
+export async function fetchInvitedPanels(
+  signal?: AbortSignal,
+): Promise<PanelItem[]> {
+  const payload = await request(
+    encodeEndpoint(`panel-pending-list/${INVITED_PANEL_STATUS}`),
+    { signal },
+  )
+  return normalizePanelList(payload, 'Invite')
+}
+
+/** GET panel-get-data/{id} — one record with all invite fields. */
+export function getPanelDataEndpoint(id: PanelId): string {
+  return `panel-get-data/${encodeURIComponent(String(id))}`
+}
+
+export async function fetchPanelDetails(
+  id: PanelId,
+  signal?: AbortSignal,
+): Promise<PanelItem> {
+  const payload = await request(getPanelDataEndpoint(id), { signal })
+  const record =
+    isRecord(payload) && isRecord(payload.data)
+      ? payload.data
+      : isRecord(payload)
+        ? payload
+        : undefined
+  if (!record) {
+    throw new ApiError('The panel details response was empty.')
+  }
+  return normalizePanelItem(record, 'Invite', 0)
+}
+
+/**
+ * GET panel-fetch-function — function dropdown options.
+ *
+ * The route currently fails server-side (its controller method expects a
+ * route parameter the route never passes), so callers must treat a rejection
+ * as "no list available" and offer a manual field instead.
+ */
+export async function fetchPanelFunctions(
+  signal?: AbortSignal,
+): Promise<PanelFunctionOption[]> {
+  const payload = await request('panel-fetch-function', { signal })
+  const options: PanelFunctionOption[] = []
+  const seen = new Set<string>()
+
+  for (const raw of extractRecords(payload)) {
+    const record = isRecord(raw) ? raw : undefined
+    const name = record
+      ? pickText(record, ['function_name', 'functionName', 'name', 'title'])
+      : toText(raw)
+    if (!name || seen.has(name.toLowerCase())) continue
+    seen.add(name.toLowerCase())
+    options.push({
+      id: (record && toPanelId(record.id)) ?? name,
+      name,
+    })
+  }
+
+  return options.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** PUT panel-update-data/{id} — saves the editable invite fields. */
+export function getPanelUpdateDataEndpoint(id: PanelId): string {
+  return `panel-update-data/${encodeURIComponent(String(id))}`
+}
+
+export async function updatePanelData(
+  id: PanelId,
+  data: PanelEditPayload,
+): Promise<{ message?: string }> {
+  const body = new URLSearchParams({
+    invite_name: data.inviteName,
+    title: data.title,
+    function_name: data.functionName,
+    no_of_people: String(data.noOfPeople),
+    mobile_1_send_type: data.mobile1SendType,
+    mobile_2_send_type: data.mobile2SendType,
+  })
+
+  // Same rule as the status endpoint: form-urlencoded only.
+  const payload = await request(getPanelUpdateDataEndpoint(id), {
+    method: 'PUT',
+    body: body.toString(),
+    contentType: 'application/x-www-form-urlencoded',
+  })
+
+  if (isRecord(payload)) {
+    if (payload.success === false || payload.status === false) {
+      throw new ApiError(
+        toText(payload.message) ?? 'The server rejected the invite update.',
+      )
+    }
+    return { message: toText(payload.message) }
+  }
+
+  return {}
+}
+
+/** POST panel-create-invite — creates a new record in the Invite list. */
+export async function createPanelInvite(
+  data: CreateInvitePayload,
+): Promise<{ message?: string }> {
+  const body = new URLSearchParams({
+    first_name: data.firstName,
+    last_name: data.lastName,
+    ref: data.ref,
+    mobile_no_1: data.mobileNo1,
+    mobile_no_2: data.mobileNo2,
+    invite_name: data.inviteName,
+    title: data.title,
+    function_name: data.functionName,
+    no_of_people: String(data.noOfPeople),
+    mobile_1_send_type: data.mobile1SendType,
+    mobile_2_send_type: data.mobile2SendType,
+  })
+
+  const payload = await request('panel-create-invite', {
+    method: 'POST',
+    body: body.toString(),
+    contentType: 'application/x-www-form-urlencoded',
+  })
+
+  if (isRecord(payload)) {
+    if (payload.success === false || payload.status === false) {
+      throw new ApiError(
+        toText(payload.message) ?? 'The server rejected the new invite.',
+      )
+    }
+    return { message: toText(payload.message) }
+  }
+
+  return {}
+}
+
+/**
+ * PUT panel-update-status/{id} with `status` = Pending | Invite | Not Required
+ * (or Invited when an invite is finished).
  *
  * The endpoint only reads form-urlencoded bodies: a JSON body returns the
  * same success message but clears the record's status, making it disappear
@@ -297,7 +477,7 @@ export async function fetchPanelList(
  */
 export async function updatePanelStatus(
   id: PanelId,
-  status: PanelStatus,
+  status: PanelApiStatus,
 ): Promise<UpdatePanelStatusResponse> {
   const payload = await request(
     `panel-update-status/${encodeURIComponent(String(id))}`,

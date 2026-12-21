@@ -1,4 +1,5 @@
 export { PanelCard } from './PanelCard'
+export { PanelDashboard } from './PanelDashboard'
 export { PanelList } from './PanelList'
 export { PanelTabs } from './PanelTabs'
 export { SwipeableCard } from './SwipeableCard'

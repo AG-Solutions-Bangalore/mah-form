@@ -1,9 +1,12 @@
-import { RefreshCw } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { cn } from '@/lib/utils'
-import { PanelTabs } from '@/modules/panel/components'
+import { PanelDashboard, PanelTabs } from '@/modules/panel/components'
 import { usePanelBoard } from '@/modules/panel/hooks'
 import { PanelBoardProvider } from '@/modules/panel/store/PanelBoardProvider'
+import type { PanelItem } from '@/modules/panel/types'
+import { PanelEditPage } from './PanelEditPage'
 
 /** Page shell for the panel status board. */
 export function PanelPage() {
@@ -14,8 +17,31 @@ export function PanelPage() {
   )
 }
 
+type PanelView =
+  | { kind: 'board' }
+  | { kind: 'edit'; item: PanelItem }
+  | { kind: 'create' }
+
 function PanelBoardContent() {
   const { isInitialLoading, isRefreshing, refresh } = usePanelBoard()
+  const [view, setView] = useState<PanelView>({ kind: 'board' })
+
+  const handleEditCard = useCallback((item: PanelItem) => {
+    setView({ kind: 'edit', item })
+  }, [])
+  const handleCreate = useCallback(() => {
+    setView({ kind: 'create' })
+  }, [])
+  const handleBack = useCallback(() => {
+    setView({ kind: 'board' })
+  }, [])
+
+  if (view.kind === 'edit') {
+    return <PanelEditPage item={view.item} onBack={handleBack} />
+  }
+  if (view.kind === 'create') {
+    return <PanelEditPage onBack={handleBack} />
+  }
 
   return (
     <main className="relative mx-auto min-h-dvh w-full max-w-xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
@@ -33,6 +59,14 @@ function PanelBoardContent() {
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
+            onClick={handleCreate}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/70 bg-card/80 px-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95 sm:px-3"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            New invite
+          </button>
+          <button
+            type="button"
             onClick={() => void refresh()}
             disabled={isRefreshing || isInitialLoading}
             aria-label="Refresh panel lists"
@@ -48,7 +82,9 @@ function PanelBoardContent() {
         </div>
       </header>
 
-      <PanelTabs />
+      <PanelDashboard />
+
+      <PanelTabs onEditCard={handleEditCard} />
     </main>
   )
 }

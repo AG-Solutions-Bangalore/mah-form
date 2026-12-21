@@ -29,7 +29,14 @@ function viewTransitionName(id: PanelItem['id']): string {
 }
 
 /** Content of one status tab: loading, error, empty and swipeable list. */
-export function PanelList({ status }: { status: PanelStatus }) {
+export function PanelList({
+  status,
+  onEditCard,
+}: {
+  status: PanelStatus
+  /** Opens the invite editor; only wired on Invite tab cards. */
+  onEditCard?: (item: PanelItem) => void
+}) {
   const { items, isInitialLoading, isRefreshing, listErrors, moveItem, refresh } =
     usePanelBoard()
 
@@ -213,7 +220,10 @@ export function PanelList({ status }: { status: PanelStatus }) {
                 rightTarget={rightTarget}
                 onSwipe={(direction) => handleSwipe(item, direction)}
               >
-                <PanelCard item={item} />
+                <PanelCard
+                  item={item}
+                  onEdit={status === 'Invite' ? onEditCard : undefined}
+                />
               </SwipeableCard>
             )
           })}
