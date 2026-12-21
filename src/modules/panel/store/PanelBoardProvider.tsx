@@ -8,14 +8,19 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 import {
+  createPanelInvite,
   fetchPanelList,
   getApiErrorMessage,
   getPanelListEndpoint,
   isNotFoundError,
+  updatePanelData,
   updatePanelStatus,
 } from '@/modules/panel/api'
 import {
+  INVITED_PANEL_STATUS,
   PANEL_STATUSES,
+  type CreateInvitePayload,
+  type PanelEditPayload,
   type PanelId,
   type PanelItem,
   type PanelStatus,
@@ -38,6 +43,21 @@ function describeListError(status: PanelStatus, error: unknown): string {
   return getApiErrorMessage(error)
 }
 
+function applyEditPayload(
+  item: PanelItem,
+  data: PanelEditPayload,
+): PanelItem {
+  return {
+    ...item,
+    inviteName: data.inviteName,
+    title: data.title,
+    functionName: data.functionName,
+    noOfPeople: data.noOfPeople,
+    mobile1SendType: data.mobile1SendType,
+    mobile2SendType: data.mobile2SendType,
+  }
+}
+
 /**
  * Panel board state backed by the live API.
  * - Each tab loads its own list endpoint (GET panel-pending-list/Pending, ...).
@@ -46,6 +66,8 @@ function describeListError(status: PanelStatus, error: unknown): string {
  *   per-card rollback when the request fails.
  * - Cards moved into a tab whose list endpoint is unavailable stay visible
  *   for the session so the swipe result is never lost.
+ * - Finished invites (status Invited) live in the read-only Invited tab and
+ *   feed the "people going" summary.
  */
 export function PanelBoardProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<PanelItem[]>([])
@@ -69,8 +91,8 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
     const failed: PanelStatus[] = []
     const errors: ListErrors = {}
 
-    results.forEach((result, index) => {
-      const status = PANEL_STATUSES[index]
+    PANEL_STATUSES.forEach((status, index) => {
+      const result = results[index]
       if (result.status === 'fulfilled') {
         fetched[status] = result.value
       } else {
@@ -134,6 +156,65 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
     [applyItems],
   )
 
+  const saveItemData = useCallback(
+    async (id: PanelId, data: PanelEditPayload): Promise<MoveResult> => {
+      try {
+        await updatePanelData(id, data)
+      } catch (error) {
+        toast.error(getApiErrorMessage(error))
+        return { ok: false }
+      }
+
+      applyItems(
+        itemsRef.current.map((item) =>
+          String(item.id) === String(id) ? applyEditPayload(item, data) : item,
+        ),
+      )
+      return { ok: true }
+    },
+    [applyItems],
+  )
+
+  const finishInvite = useCallback(
+    async (item: PanelItem, data: PanelEditPayload): Promise<MoveResult> => {
+      try {
+        await updatePanelData(item.id, data)
+        await updatePanelStatus(item.id, INVITED_PANEL_STATUS)
+      } catch (error) {
+        toast.error(getApiErrorMessage(error))
+        return { ok: false }
+      }
+
+      const finished: PanelItem = {
+        ...applyEditPayload(item, data),
+        status: INVITED_PANEL_STATUS,
+      }
+      applyItems([
+        finished,
+        ...itemsRef.current.filter(
+          (entry) => String(entry.id) !== String(item.id),
+        ),
+      ])
+      return { ok: true }
+    },
+    [applyItems],
+  )
+
+  const createInvite = useCallback(
+    async (data: CreateInvitePayload): Promise<MoveResult> => {
+      try {
+        await createPanelInvite(data)
+      } catch (error) {
+        toast.error(getApiErrorMessage(error))
+        return { ok: false }
+      }
+      // The POST response has no id, so reload the lists to show the record.
+      await hydrate()
+      return { ok: true }
+    },
+    [hydrate],
+  )
+
   const refresh = useCallback(async () => {
     setIsRefreshing(true)
     const errors = await hydrate()
@@ -151,16 +232,39 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
     }
   }, [hydrate])
 
+  const invitedItems = useMemo(
+    () => items.filter((item) => item.status === INVITED_PANEL_STATUS),
+    [items],
+  )
+  const invitedError = listErrors[INVITED_PANEL_STATUS]
+
   const value = useMemo(
     () => ({
       items,
+      invitedItems,
+      invitedError,
       isInitialLoading,
       isRefreshing,
       listErrors,
       moveItem,
+      saveItemData,
+      finishInvite,
+      createInvite,
       refresh,
     }),
-    [items, isInitialLoading, isRefreshing, listErrors, moveItem, refresh],
+    [
+      items,
+      invitedItems,
+      invitedError,
+      isInitialLoading,
+      isRefreshing,
+      listErrors,
+      moveItem,
+      saveItemData,
+      finishInvite,
+      createInvite,
+      refresh,
+    ],
   )
 
   return (

@@ -41,6 +41,7 @@ const DUPLICATE_OWNER_PRIORITY: readonly PanelStatus[] = [
   'Pending',
   'Not Required',
   'Invite',
+  'Invited',
 ]
 
 /**

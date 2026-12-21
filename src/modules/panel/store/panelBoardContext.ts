@@ -1,5 +1,11 @@
 import { createContext } from 'react'
-import type { PanelId, PanelItem, PanelStatus } from '@/modules/panel/types'
+import type {
+  CreateInvitePayload,
+  PanelEditPayload,
+  PanelId,
+  PanelItem,
+  PanelStatus,
+} from '@/modules/panel/types'
 
 export interface MoveResult {
   ok: boolean
@@ -7,7 +13,11 @@ export interface MoveResult {
 
 export interface PanelBoardContextValue {
   items: PanelItem[]
-  /** True until the first load of all three lists has finished. */
+  /** Finished invites (status Invited); feeds the Invited tab and summary. */
+  invitedItems: PanelItem[]
+  /** Error loading the finished invites list, if any. */
+  invitedError?: string
+  /** True until the first load of all four lists has finished. */
   isInitialLoading: boolean
   /** True while a refresh is in flight. */
   isRefreshing: boolean
@@ -15,7 +25,13 @@ export interface PanelBoardContextValue {
   listErrors: Partial<Record<PanelStatus, string>>
   /** Move an item to another status; optional index within the target group. */
   moveItem: (id: PanelId, to: PanelStatus, index?: number) => Promise<MoveResult>
-  /** Re-fetch all three lists from the API. */
+  /** Save editable invite fields without changing status. */
+  saveItemData: (id: PanelId, data: PanelEditPayload) => Promise<MoveResult>
+  /** Save fields, mark the record Invited and move it to the Invited tab. */
+  finishInvite: (item: PanelItem, data: PanelEditPayload) => Promise<MoveResult>
+  /** POST a new invite, then reload the lists so it appears with its id. */
+  createInvite: (data: CreateInvitePayload) => Promise<MoveResult>
+  /** Re-fetch all lists from the API. */
   refresh: () => Promise<void>
 }
 
