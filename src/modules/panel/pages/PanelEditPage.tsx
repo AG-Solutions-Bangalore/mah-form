@@ -280,7 +280,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
   const errors = useMemo(() => {
     const next: Partial<
       Record<
-        'firstName' | 'mobileNo1' | 'mobileNo2' | 'inviteName' | 'functionName' | 'noOfPeople',
+        'firstName' | 'mobileNo1' | 'mobileNo2' | 'inviteName' | 'noOfPeople',
         string
       >
     > = {}
@@ -289,21 +289,20 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
         next.firstName = 'Enter the first name.'
       }
       const mobile1Digits = digitsOnly(form.mobileNo1)
-      if (!mobile1Digits) {
-        next.mobileNo1 = 'Enter mobile number 1.'
-      } else if (mobile1Digits.length < 6) {
-        next.mobileNo1 = 'Enter a valid mobile number.'
-      }
       const mobile2Digits = digitsOnly(form.mobileNo2)
-      if (form.mobileNo2.trim() && mobile2Digits.length < 6) {
-        next.mobileNo2 = 'Enter a valid mobile number.'
+      if (!mobile1Digits && !mobile2Digits) {
+        next.mobileNo1 = 'Enter mobile no. 1 or mobile no. 2.'
+      } else {
+        if (form.mobileNo1.trim() && mobile1Digits.length < 6) {
+          next.mobileNo1 = 'Enter a valid mobile number.'
+        }
+        if (form.mobileNo2.trim() && mobile2Digits.length < 6) {
+          next.mobileNo2 = 'Enter a valid mobile number.'
+        }
       }
     }
     if (!form.inviteName.trim()) {
       next.inviteName = 'Enter the name to invite.'
-    }
-    if (!form.functionName.trim()) {
-      next.functionName = 'Choose a function.'
     }
     const people = Number.parseInt(form.noOfPeople, 10)
     if (!Number.isFinite(people) || people < 1) {
@@ -312,6 +311,12 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
     return next
   }, [form, isCreate])
   const isValid = Object.keys(errors).length === 0
+  // Finish needs at least one mobile number on the record (edit mode) or in
+  // the form (create mode). Save stays allowed without a mobile.
+  const hasMobile = isCreate
+    ? Boolean(digitsOnly(form.mobileNo1) || digitsOnly(form.mobileNo2))
+    : sendTargets.length > 0
+  const canFinish = isValid && hasMobile
 
   const functionOptions = useMemo(() => {
     const options = [...(functions ?? [])]
@@ -355,7 +360,9 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
   const submit = useCallback(
     async (mode: 'save' | 'finish' | 'create') => {
       setAttempted(true)
-      if (!isValid || saving !== null) return
+      const allowed =
+        mode === 'finish' || mode === 'create' ? canFinish : isValid
+      if (!allowed || saving !== null) return
 
       if (mode === 'create') {
         const payload = toCreatePayload(form)
@@ -387,6 +394,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
     },
     [
       createInvite,
+      canFinish,
       details,
       finishInvite,
       form,
@@ -511,6 +519,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                     label="Mobile no. 1"
                     htmlFor="invite-mobile-1"
                     error={attempted ? errors.mobileNo1 : undefined}
+                    hint="Mobile 1 or Mobile 2 — at least one is required."
                   >
                     <input
                       id="invite-mobile-1"
@@ -532,7 +541,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                     label="Mobile no. 2"
                     htmlFor="invite-mobile-2"
                     error={attempted ? errors.mobileNo2 : undefined}
-                    hint="Optional."
+                    hint="Optional if Mobile 1 is filled."
                   >
                     <input
                       id="invite-mobile-2"
@@ -613,11 +622,10 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
               <Field
                 label="Function"
                 htmlFor="invite-function"
-                error={attempted ? errors.functionName : undefined}
                 hint={
                   functionsUnavailable
                     ? 'Function list unavailable — type the name.'
-                    : undefined
+                    : 'Optional.'
                 }
               >
                 {functionsLoading ? (
@@ -659,7 +667,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                       }
                       className={cn(FIELD_CLASS, 'appearance-none pr-9')}
                     >
-                      <option value="">Select function</option>
+                      <option value="">No function</option>
                       {functionOptions.map((option) => (
                         <option key={String(option.id)} value={option.name}>
                           {option.name}
@@ -712,11 +720,18 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                 {isCreate ? 'Send invite' : 'Mobile numbers'}
               </p>
               {sendTargets.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-input bg-muted/20 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
-                  {isCreate
-                    ? 'Enter a mobile number above to send the invite.'
-                    : 'This record has no mobile number.'}
-                </p>
+                <div className="space-y-1.5">
+                  <p className="rounded-xl border border-dashed border-input bg-muted/20 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
+                    {isCreate
+                      ? 'Enter a mobile number above to send the invite.'
+                      : 'This record has no mobile number.'}
+                  </p>
+                  {attempted && !isCreate && !hasMobile && (
+                    <p className="text-[11px] leading-relaxed text-destructive">
+                      Mobile 1 or Mobile 2 is required to finish.
+                    </p>
+                  )}
+                </div>
               ) : (
                 sendTargets.map(({ slot, mobile }) => {
                   const sendType =
