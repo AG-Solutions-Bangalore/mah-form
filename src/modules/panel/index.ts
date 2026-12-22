@@ -1,4 +1,4 @@
-export { PanelEditPage, PanelPage } from './pages'
+export { PanelDashboardPage, PanelEditPage, PanelPage } from './pages'
 export {
   PanelCard,
   PanelDashboard,
