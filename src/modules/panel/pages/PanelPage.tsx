@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { LayoutDashboard, Plus, RefreshCw } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { cn } from '@/lib/utils'
@@ -64,6 +64,7 @@ function resolveInitialView(): PanelView {
 function PanelBoardContent() {
   const { isInitialLoading, isRefreshing, refresh } = usePanelBoard()
   const [view, setView] = useState<PanelView>(resolveInitialView)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
 
   // Browser back/forward between the board and the dashboard.
   useEffect(() => {
@@ -102,52 +103,66 @@ function PanelBoardContent() {
     return <PanelDashboardPage onBack={handleBack} />
   }
 
+  // The whole board scrolls natively inside one viewport-sized container so
+  // wheel/touch scrolling feels the same anywhere the cursor is (list, search,
+  // tabs, header, margins). Header, search and tabs stay pinned via `sticky`.
   return (
-    <main className="relative mx-auto min-h-dvh w-full max-w-xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
+    <main className="relative h-dvh w-full overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-80 bg-[radial-gradient(60%_100%_at_50%_0%,hsl(var(--primary)/0.06),transparent_70%)]"
       />
 
-      <header className="mb-4 flex animate-fade-down items-start justify-between gap-3">
-        <div className="min-w-0">
-          <button
-            type="button"
-            onClick={handleOpenDashboard}
-            aria-label="Open dashboard and export data"
-            title="Open dashboard & export to Excel"
-            className="inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-card/80 text-muted-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95"
-          >
-            <LayoutDashboard className="size-4" aria-hidden="true" />
-          </button>
+      <div
+        ref={scrollContainerRef}
+        className="relative h-full overflow-x-hidden overflow-y-auto overscroll-contain"
+      >
+        <div className="mx-auto w-full max-w-xl px-4 pb-4 sm:px-6">
+          <PanelTabs
+            scrollContainerRef={scrollContainerRef}
+            onEditCard={handleEditCard}
+            header={
+              <header className="mb-3 flex animate-fade-down items-start justify-between gap-3 sm:mb-4">
+                <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={handleOpenDashboard}
+                    aria-label="Open dashboard and export data"
+                    title="Open dashboard & export to Excel"
+                    className="inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-card/80 text-muted-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95"
+                  >
+                    <LayoutDashboard className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleCreate}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/70 bg-card/80 px-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95 sm:px-3"
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    New RECP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void refresh()}
+                    disabled={isRefreshing || isInitialLoading}
+                    aria-label="Refresh panel lists"
+                    title="Refresh panel lists"
+                    className="inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-card/80 text-muted-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={cn('size-4', isRefreshing && 'animate-spin')}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <ThemeToggle />
+                </div>
+              </header>
+            }
+          />
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleCreate}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/70 bg-card/80 px-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95 sm:px-3"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            New RECP
-          </button>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={isRefreshing || isInitialLoading}
-            aria-label="Refresh panel lists"
-            title="Refresh panel lists"
-            className="inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-card/80 text-muted-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
-          >
-            <RefreshCw
-              className={cn('size-4', isRefreshing && 'animate-spin')}
-              aria-hidden="true"
-            />
-          </button>
-          <ThemeToggle />
-        </div>
-      </header>
-
-      <PanelTabs onEditCard={handleEditCard} />
+      </div>
     </main>
   )
 }

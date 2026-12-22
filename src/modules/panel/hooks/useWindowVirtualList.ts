@@ -30,6 +30,11 @@ export interface UseWindowVirtualListOptions {
   gap: number
   /** Extra pixels rendered above and below the viewport. */
   overscan?: number
+  /**
+   * Scrollable element that owns the list's scrolling. When omitted, the
+   * window is used (page-level scrolling).
+   */
+  scrollContainerRef?: RefObject<HTMLElement | null>
 }
 
 export interface UseWindowVirtualListResult<
@@ -48,7 +53,7 @@ export interface UseWindowVirtualListResult<
   getRowRef: (key: string) => RefCallback<TRow>
 }
 
-const DEFAULT_OVERSCAN_PX = 600
+const DEFAULT_OVERSCAN_PX = 400
 const MEASURE_EPSILON_PX = 0.5
 
 function buildLayout(
@@ -68,6 +73,18 @@ function buildLayout(
     offsets,
     totalSize: keys.length > 0 ? cursor - gap : 0,
   }
+}
+
+/** Distance from the scroll container's top edge to the list's top edge. */
+function measureListOffset(
+  element: HTMLElement,
+  container: HTMLElement,
+): number {
+  return (
+    element.getBoundingClientRect().top -
+    container.getBoundingClientRect().top +
+    container.scrollTop
+  )
 }
 
 /** Index of the first offset strictly greater than `value`. */
@@ -106,8 +123,10 @@ function computeRange(
 }
 
 /**
- * Lightweight window-scroll virtualizer for a single vertical list whose
- * rows have variable height (e.g. cards with wrapped phone numbers).
+ * Lightweight virtualizer for a single vertical list whose rows have
+ * variable height (e.g. cards with wrapped phone numbers). It follows the
+ * window scroll by default, or a dedicated scroll container when
+ * `scrollContainerRef` is provided.
  *
  * Only the rows near the viewport are mounted; off-screen space is kept by
  * giving the list container the total height. Row heights are measured with
@@ -122,6 +141,7 @@ export function useWindowVirtualList<
   estimateSize,
   gap,
   overscan = DEFAULT_OVERSCAN_PX,
+  scrollContainerRef,
 }: UseWindowVirtualListOptions): UseWindowVirtualListResult<TList, TRow> {
   const listRef = useRef<TList>(null)
   const [sizes, setSizes] = useState<ReadonlyMap<string, number>>(
@@ -135,36 +155,70 @@ export function useWindowVirtualList<
 
   const [range, setRange] = useState<VirtualRange>({ start: 0, end: 0 })
   const rangeRef = useRef(range)
+  const listOffsetRef = useRef(0)
 
   const updateRange = useCallback(() => {
     const element = listRef.current
     if (!element) return
-    const listTop = element.getBoundingClientRect().top
-    const next = computeRange(layout, listTop, window.innerHeight, overscan)
+    const scrollContainer = scrollContainerRef?.current ?? null
+    let listTop: number
+    let viewportHeight: number
+    if (scrollContainer) {
+      // Container mode: read only the scroll position and cached list offset
+      // so scrolling never forces a layout flush.
+      listTop = listOffsetRef.current - scrollContainer.scrollTop
+      viewportHeight = scrollContainer.clientHeight
+    } else {
+      listTop = element.getBoundingClientRect().top
+      viewportHeight = window.innerHeight
+    }
+    const next = computeRange(layout, listTop, viewportHeight, overscan)
     const previous = rangeRef.current
     if (next.start === previous.start && next.end === previous.end) return
     rangeRef.current = next
     setRange(next)
-  }, [layout, overscan])
+  }, [layout, overscan, scrollContainerRef])
 
-  // Scroll and resize: rAF-throttled passive listener.
+  const updateRangeRef = useRef(updateRange)
+
+  // Scroll and resize: rAF-throttled passive listener. Attached once per
+  // scroll target so row measurements never tear down and recreate it.
   useEffect(() => {
     let frame = 0
     const schedule = () => {
       if (frame !== 0) return
       frame = window.requestAnimationFrame(() => {
         frame = 0
-        updateRange()
+        updateRangeRef.current()
       })
     }
-    window.addEventListener('scroll', schedule, { passive: true })
+    const scrollContainer = scrollContainerRef?.current ?? null
+    if (scrollContainer) {
+      scrollContainer.addEventListener('scroll', schedule, { passive: true })
+    } else {
+      window.addEventListener('scroll', schedule, { passive: true })
+    }
     window.addEventListener('resize', schedule)
+
+    // Container-mode heights can change without a window resize (e.g. the
+    // dynamic viewport or the layout above the list changing).
+    let containerObserver: ResizeObserver | null = null
+    if (scrollContainer) {
+      containerObserver = new ResizeObserver(schedule)
+      containerObserver.observe(scrollContainer)
+    }
+
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', schedule)
+      if (scrollContainer) {
+        scrollContainer.removeEventListener('scroll', schedule)
+      } else {
+        window.removeEventListener('scroll', schedule)
+      }
       window.removeEventListener('resize', schedule)
+      containerObserver?.disconnect()
     }
-  }, [updateRange])
+  }, [scrollContainerRef])
 
   // Row measurement.
   const observerRef = useRef<ResizeObserver | null>(null)
@@ -246,11 +300,51 @@ export function useWindowVirtualList<
     // back reuses its old height until the ResizeObserver re-measures it.
   }, [keys])
 
-  // Recompute the window whenever the layout changes (new rows, new sizes,
-  // or the list moved on screen), before the browser paints.
+  // Refresh cached geometry and the visible range after every render, before
+  // the browser paints. When row heights above the viewport are measured for
+  // the first time, adjust the scroll position so the visible rows stay
+  // anchored instead of jumping as estimated heights settle.
+  const previousLayoutRef = useRef<VirtualLayout | null>(null)
+  const previousKeysRef = useRef<readonly string[] | null>(null)
   useLayoutEffect(() => {
+    updateRangeRef.current = updateRange
+
+    const element = listRef.current
+    const scrollContainer = scrollContainerRef?.current ?? null
+    if (element && scrollContainer) {
+      listOffsetRef.current = measureListOffset(element, scrollContainer)
+      const previousLayout = previousLayoutRef.current
+      const sameKeys = previousKeysRef.current === keys
+      if (
+        previousLayout &&
+        previousLayout !== layout &&
+        sameKeys &&
+        scrollContainer.scrollTop > 0 &&
+        previousLayout.offsets.length === layout.offsets.length
+      ) {
+        const offsetInList = scrollContainer.scrollTop - listOffsetRef.current
+        if (offsetInList > 0) {
+          const index = Math.min(
+            layout.offsets.length - 1,
+            Math.max(0, upperBound(previousLayout.offsets, offsetInList) - 1),
+          )
+          const delta =
+            (layout.offsets[index] as number) -
+            (previousLayout.offsets[index] as number)
+          if (Number.isFinite(delta) && delta !== 0) {
+            scrollContainer.scrollTo({
+              top: scrollContainer.scrollTop + delta,
+              behavior: 'instant',
+            })
+          }
+        }
+      }
+    }
+    previousLayoutRef.current = layout
+    previousKeysRef.current = keys
+
     updateRange()
-  }, [updateRange])
+  })
 
   const offsetOf = useCallback(
     (index: number) => layout.offsets[index] ?? 0,
