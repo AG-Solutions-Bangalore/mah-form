@@ -1,11 +1,12 @@
-import { useCallback, useState } from 'react'
-import { Plus, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { LayoutDashboard, Plus, RefreshCw } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { cn } from '@/lib/utils'
 import { PanelTabs } from '@/modules/panel/components'
 import { usePanelBoard } from '@/modules/panel/hooks'
 import { PanelBoardProvider } from '@/modules/panel/store/PanelBoardProvider'
 import type { PanelItem } from '@/modules/panel/types'
+import { PanelDashboardPage } from './PanelDashboardPage'
 import { PanelEditPage } from './PanelEditPage'
 
 /** Page shell for the panel status board. */
@@ -21,10 +22,60 @@ type PanelView =
   | { kind: 'board' }
   | { kind: 'edit'; item: PanelItem }
   | { kind: 'create' }
+  | { kind: 'dashboard' }
+
+const VIEW_PARAM = 'view'
+const DASHBOARD_VIEW = 'dashboard'
+
+function isDashboardInUrl(): boolean {
+  const value = new URLSearchParams(window.location.search).get(VIEW_PARAM)
+  return value === DASHBOARD_VIEW
+}
+
+/**
+ * Keeps the dashboard view in the URL (`?view=dashboard`) so refreshing the
+ * page or browser back/forward lands on the same screen instead of losing it.
+ */
+function writeDashboardToUrl(open: boolean, mode: 'push' | 'replace'): void {
+  const url = new URL(window.location.href)
+  const current = url.searchParams.get(VIEW_PARAM)
+  if (open) {
+    if (current === DASHBOARD_VIEW) return
+    url.searchParams.set(VIEW_PARAM, DASHBOARD_VIEW)
+  } else {
+    if (current === null) return
+    url.searchParams.delete(VIEW_PARAM)
+  }
+  const state = {
+    ...(window.history.state ?? {}),
+    panelView: open ? DASHBOARD_VIEW : null,
+  }
+  if (mode === 'push') {
+    window.history.pushState(state, '', url)
+  } else {
+    window.history.replaceState(state, '', url)
+  }
+}
+
+function resolveInitialView(): PanelView {
+  return isDashboardInUrl() ? { kind: 'dashboard' } : { kind: 'board' }
+}
 
 function PanelBoardContent() {
   const { isInitialLoading, isRefreshing, refresh } = usePanelBoard()
-  const [view, setView] = useState<PanelView>({ kind: 'board' })
+  const [view, setView] = useState<PanelView>(resolveInitialView)
+
+  // Browser back/forward between the board and the dashboard.
+  useEffect(() => {
+    const handlePopState = () => {
+      setView((current) => {
+        if (isDashboardInUrl()) return { kind: 'dashboard' }
+        return current.kind === 'dashboard' ? { kind: 'board' } : current
+      })
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   const handleEditCard = useCallback((item: PanelItem) => {
     setView({ kind: 'edit', item })
@@ -32,7 +83,12 @@ function PanelBoardContent() {
   const handleCreate = useCallback(() => {
     setView({ kind: 'create' })
   }, [])
+  const handleOpenDashboard = useCallback(() => {
+    writeDashboardToUrl(true, 'push')
+    setView({ kind: 'dashboard' })
+  }, [])
   const handleBack = useCallback(() => {
+    writeDashboardToUrl(false, 'replace')
     setView({ kind: 'board' })
   }, [])
 
@@ -41,6 +97,9 @@ function PanelBoardContent() {
   }
   if (view.kind === 'create') {
     return <PanelEditPage onBack={handleBack} />
+  }
+  if (view.kind === 'dashboard') {
+    return <PanelDashboardPage onBack={handleBack} />
   }
 
   return (
@@ -52,9 +111,15 @@ function PanelBoardContent() {
 
       <header className="mb-4 flex animate-fade-down items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="mt-1 text-sm text-muted-foreground">
-            Swipe a card to move it to another list.
-          </p>
+          <button
+            type="button"
+            onClick={handleOpenDashboard}
+            aria-label="Open dashboard and export data"
+            title="Open dashboard & export to Excel"
+            className="inline-flex size-9 items-center justify-center rounded-xl border border-border/70 bg-card/80 text-muted-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95"
+          >
+            <LayoutDashboard className="size-4" aria-hidden="true" />
+          </button>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <button

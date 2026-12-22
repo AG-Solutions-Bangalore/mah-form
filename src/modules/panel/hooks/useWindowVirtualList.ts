@@ -32,9 +32,12 @@ export interface UseWindowVirtualListOptions {
   overscan?: number
 }
 
-export interface UseWindowVirtualListResult {
-  /** Attach to the positioned list container (`<ul>`). */
-  listRef: RefObject<HTMLUListElement | null>
+export interface UseWindowVirtualListResult<
+  TList extends HTMLElement = HTMLUListElement,
+  TRow extends HTMLElement = HTMLLIElement,
+> {
+  /** Attach to the positioned list container (`<ul>`, `<div>`, ...). */
+  listRef: RefObject<TList | null>
   /** Index slice of `keys` that should be rendered right now. */
   range: VirtualRange
   /** Height of the list container, including off-screen rows. */
@@ -42,7 +45,7 @@ export interface UseWindowVirtualListResult {
   /** Top offset (px) for the row at `index` inside the list container. */
   offsetOf: (index: number) => number
   /** Stable ref callback for the row element of `key` (used to measure it). */
-  getRowRef: (key: string) => RefCallback<HTMLLIElement>
+  getRowRef: (key: string) => RefCallback<TRow>
 }
 
 const DEFAULT_OVERSCAN_PX = 600
@@ -111,13 +114,16 @@ function computeRange(
  * a ResizeObserver and cached by key, so scrolling never re-measures or
  * re-renders more than the visible window.
  */
-export function useWindowVirtualList({
+export function useWindowVirtualList<
+  TList extends HTMLElement = HTMLUListElement,
+  TRow extends HTMLElement = HTMLLIElement,
+>({
   keys,
   estimateSize,
   gap,
   overscan = DEFAULT_OVERSCAN_PX,
-}: UseWindowVirtualListOptions): UseWindowVirtualListResult {
-  const listRef = useRef<HTMLUListElement>(null)
+}: UseWindowVirtualListOptions): UseWindowVirtualListResult<TList, TRow> {
+  const listRef = useRef<TList>(null)
   const [sizes, setSizes] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   )
@@ -163,8 +169,8 @@ export function useWindowVirtualList({
   // Row measurement.
   const observerRef = useRef<ResizeObserver | null>(null)
   const nodeToKeyRef = useRef(new Map<Element, string>())
-  const keyToNodeRef = useRef(new Map<string, HTMLLIElement>())
-  const rowRefCacheRef = useRef(new Map<string, RefCallback<HTMLLIElement>>())
+  const keyToNodeRef = useRef(new Map<string, TRow>())
+  const rowRefCacheRef = useRef(new Map<string, RefCallback<TRow>>())
 
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
@@ -203,11 +209,11 @@ export function useWindowVirtualList({
     }
   }, [])
 
-  const getRowRef = useCallback((key: string): RefCallback<HTMLLIElement> => {
+  const getRowRef = useCallback((key: string): RefCallback<TRow> => {
     const cached = rowRefCacheRef.current.get(key)
     if (cached) return cached
 
-    const callback: RefCallback<HTMLLIElement> = (node) => {
+    const callback: RefCallback<TRow> = (node) => {
       const previous = keyToNodeRef.current.get(key)
       if (previous && previous !== node) {
         observerRef.current?.unobserve(previous)
