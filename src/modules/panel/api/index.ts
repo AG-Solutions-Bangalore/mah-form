@@ -1,7 +1,7 @@
 export {
   ApiError,
   createPanelInvite,
-  fetchInvitedPanels,
+  fetchRejectedPanels,
   fetchPanelDetails,
   fetchPanelFunctions,
   fetchPanelList,

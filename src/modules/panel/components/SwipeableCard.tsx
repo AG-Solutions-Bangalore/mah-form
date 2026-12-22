@@ -11,7 +11,11 @@ import {
   type RefObject,
 } from 'react'
 import { cn } from '@/lib/utils'
-import type { PanelStatus, SwipeDirection } from '@/modules/panel/types'
+import {
+  getPanelStatusLabel,
+  type PanelStatus,
+  type SwipeDirection,
+} from '@/modules/panel/types'
 import { STATUS_META } from './statusMeta'
 
 type SwipeTrigger = (direction: SwipeDirection) => void
@@ -299,6 +303,7 @@ export function SwipeableCard({
     typeof children === 'function' ? children(startExit) : children
 
   const isInactive = disabled || exiting !== null
+  const isExiting = exiting !== null
   const hasSwipeTarget = leftTarget !== null || rightTarget !== null
 
   return (
@@ -337,7 +342,7 @@ export function SwipeableCard({
             ? `${ariaLabel}. Use left and right arrow keys to change status.`
             : ariaLabel
         }
-        aria-disabled={isInactive}
+        aria-disabled={isExiting}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={(event) => finishGesture(event, false)}
@@ -346,8 +351,14 @@ export function SwipeableCard({
         onDragStart={(event) => event.preventDefault()}
         className={cn(
           'relative z-10 touch-pan-y rounded-2xl outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-          dragging ? 'cursor-grabbing' : 'cursor-grab',
-          isInactive && 'pointer-events-none cursor-default',
+          dragging
+            ? 'cursor-grabbing'
+            : isInactive
+              ? 'cursor-default'
+              : 'cursor-grab',
+          // Only block clicks while the card is animating out; read-only
+          // cards (no swipe targets) must keep their edit button clickable.
+          isExiting && 'pointer-events-none',
         )}
         style={{
           transition: IDLE_TRANSITION,
@@ -391,7 +402,7 @@ function SwipeOverlay({ target, side, ref, labelRef }: SwipeOverlayProps) {
         style={{ transform: 'scale(0.95)' }}
       >
         <Icon className="size-4.5" aria-hidden="true" />
-        {target}
+        {getPanelStatusLabel(target)}
       </span>
     </div>
   )

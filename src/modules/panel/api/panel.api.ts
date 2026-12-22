@@ -1,5 +1,5 @@
 import {
-  INVITED_PANEL_STATUS,
+  REJECTED_PANEL_STATUS,
   type CreateInvitePayload,
   type PanelApiStatus,
   type PanelEditPayload,
@@ -146,7 +146,7 @@ async function request(
   }
 }
 
-/** List endpoint for a status, e.g. `panel-pending-list/Not Required`. */
+/** List endpoint for a status, e.g. `panel-pending-list/RECP`. */
 export function getPanelListEndpoint(status: PanelStatus): string {
   return `panel-pending-list/${status}`
 }
@@ -230,16 +230,20 @@ const MOBILE_KEYS = [
 
 const REF_KEYS = ['ref', 'reference', 'ref_name', 'refName']
 
-/** Maps legacy/alternate status spellings from the API to the UI status. */
+/** Maps API status spellings (current and legacy) to the board status. */
 function parseApiStatus(value: unknown): PanelStatus | undefined {
   const text = toText(value)?.toLowerCase().replace(/[\s_-]+/g, ' ')
   if (!text) return undefined
-  if (text === 'not interested' || text === 'not required') {
-    return 'Not Required'
+  if (
+    text === 'ptr' ||
+    text === 'not interested' ||
+    text === 'not required'
+  ) {
+    return 'PTR'
   }
   if (text === 'pending') return 'Pending'
-  if (text === 'invite') return 'Invite'
-  if (text === 'invited') return 'Invited'
+  if (text === 'recp' || text === 'invite') return 'RECP'
+  if (text === 'rejected' || text === 'invited') return 'Rejected'
   return undefined
 }
 
@@ -314,10 +318,7 @@ export function normalizePanelList(
     .map((raw, index) => normalizePanelItem(raw, fallbackStatus, index))
 }
 
-/**
- * GET panel-pending-list/{status}
- * (Pending, Not Required, Invite, Invited). Space is sent as %20 in the URL.
- */
+/** GET panel-pending-list/{status} (PTR, Pending, RECP, Rejected). */
 export async function fetchPanelList(
   status: PanelStatus,
   signal?: AbortSignal,
@@ -329,13 +330,13 @@ export async function fetchPanelList(
 }
 
 /**
- * GET panel-pending-list/Invited — the finished invites tab.
- * Kept as a named helper for callers that only need the Invited list.
+ * GET panel-pending-list/Rejected — the last board tab.
+ * Kept as a named helper for callers that only need the Rejected list.
  */
-export async function fetchInvitedPanels(
+export async function fetchRejectedPanels(
   signal?: AbortSignal,
 ): Promise<PanelItem[]> {
-  return fetchPanelList(INVITED_PANEL_STATUS, signal)
+  return fetchPanelList(REJECTED_PANEL_STATUS, signal)
 }
 
 /** GET panel-get-data/{id} — one record with all invite fields. */
@@ -357,7 +358,7 @@ export async function fetchPanelDetails(
   if (!record) {
     throw new ApiError('The panel details response was empty.')
   }
-  return normalizePanelItem(record, 'Invite', 0)
+  return normalizePanelItem(record, 'RECP', 0)
 }
 
 /**
@@ -427,7 +428,7 @@ export async function updatePanelData(
   return {}
 }
 
-/** POST panel-create-invite — creates a new record in the Invite list. */
+/** POST panel-create-invite — creates a new record in the RECP list. */
 export async function createPanelInvite(
   data: CreateInvitePayload,
 ): Promise<{ message?: string }> {
@@ -464,8 +465,7 @@ export async function createPanelInvite(
 }
 
 /**
- * PUT panel-update-status/{id} with `status` = Pending | Invite | Not Required
- * | Invited (when an invite is finished).
+ * PUT panel-update-status/{id} with `status` = Pending | PTR | RECP | Rejected.
  *
  * The endpoint only reads form-urlencoded bodies: a JSON body returns the
  * same success message but clears the record's status, making it disappear

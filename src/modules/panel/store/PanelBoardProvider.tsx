@@ -17,8 +17,9 @@ import {
   updatePanelStatus,
 } from '@/modules/panel/api'
 import {
-  INVITED_PANEL_STATUS,
   PANEL_STATUSES,
+  REJECTED_PANEL_STATUS,
+  getPanelStatusLabel,
   type CreateInvitePayload,
   type PanelEditPayload,
   type PanelId,
@@ -60,14 +61,14 @@ function applyEditPayload(
 
 /**
  * Panel board state backed by the live API.
- * - Each tab loads its own list endpoint (GET panel-pending-list/Pending, ...).
+ * - Each tab loads its own list endpoint (GET panel-pending-list/PTR, ...).
  *   A failing/404 list only affects that tab; the others keep working.
  * - Swipes call PUT panel-update-status/{id} with an optimistic move and a
  *   per-card rollback when the request fails.
  * - Cards moved into a tab whose list endpoint is unavailable stay visible
  *   for the session so the swipe result is never lost.
- * - Finished invites (status Invited) live in the read-only Invited tab and
- *   feed the "people going" summary.
+ * - Rejected cards (status Rejected) live in the Rejected tab and feed the
+ *   dashboard summary.
  */
 export function PanelBoardProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<PanelItem[]>([])
@@ -175,31 +176,6 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
     [applyItems],
   )
 
-  const finishInvite = useCallback(
-    async (item: PanelItem, data: PanelEditPayload): Promise<MoveResult> => {
-      try {
-        await updatePanelData(item.id, data)
-        await updatePanelStatus(item.id, INVITED_PANEL_STATUS)
-      } catch (error) {
-        toast.error(getApiErrorMessage(error))
-        return { ok: false }
-      }
-
-      const finished: PanelItem = {
-        ...applyEditPayload(item, data),
-        status: INVITED_PANEL_STATUS,
-      }
-      applyItems([
-        finished,
-        ...itemsRef.current.filter(
-          (entry) => String(entry.id) !== String(item.id),
-        ),
-      ])
-      return { ok: true }
-    },
-    [applyItems],
-  )
-
   const createInvite = useCallback(
     async (data: CreateInvitePayload): Promise<MoveResult> => {
       try {
@@ -227,41 +203,39 @@ export function PanelBoardProvider({ children }: { children: ReactNode }) {
       toast.error('Could not load any panel list from the API')
     } else {
       toast.warning(
-        `Loaded ${PANEL_STATUSES.length - failed.length} of ${PANEL_STATUSES.length} lists — ${failed.join(', ')} unavailable (404)`,
+        `Loaded ${PANEL_STATUSES.length - failed.length} of ${PANEL_STATUSES.length} lists — ${failed.map(getPanelStatusLabel).join(', ')} unavailable (404)`,
       )
     }
   }, [hydrate])
 
-  const invitedItems = useMemo(
-    () => items.filter((item) => item.status === INVITED_PANEL_STATUS),
+  const rejectedItems = useMemo(
+    () => items.filter((item) => item.status === REJECTED_PANEL_STATUS),
     [items],
   )
-  const invitedError = listErrors[INVITED_PANEL_STATUS]
+  const rejectedError = listErrors[REJECTED_PANEL_STATUS]
 
   const value = useMemo(
     () => ({
       items,
-      invitedItems,
-      invitedError,
+      rejectedItems,
+      rejectedError,
       isInitialLoading,
       isRefreshing,
       listErrors,
       moveItem,
       saveItemData,
-      finishInvite,
       createInvite,
       refresh,
     }),
     [
       items,
-      invitedItems,
-      invitedError,
+      rejectedItems,
+      rejectedError,
       isInitialLoading,
       isRefreshing,
       listErrors,
       moveItem,
       saveItemData,
-      finishInvite,
       createInvite,
       refresh,
     ],

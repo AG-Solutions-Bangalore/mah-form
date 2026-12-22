@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx-js-style'
 import {
   PANEL_STATUSES,
+  getPanelStatusLabel,
   type PanelItem,
   type PanelStatus,
   type SendType,
@@ -45,14 +46,14 @@ export const EXPORT_COLUMNS: readonly ExportColumn[] = [
   { key: 'firstName', header: 'First Name', minWidth: 16, maxWidth: 24, value: (item) => item.firstName },
   { key: 'lastName', header: 'Last Name', minWidth: 16, maxWidth: 28, value: (item) => item.lastName ?? '' },
   { key: 'fullName', header: 'Full Name', minWidth: 22, maxWidth: 38, value: (item) => item.name },
-  { key: 'inviteName', header: 'Invite Name', minWidth: 20, maxWidth: 34, value: (item) => item.inviteName ?? '' },
+  { key: 'inviteName', header: 'RECP Name', minWidth: 20, maxWidth: 34, value: (item) => item.inviteName ?? '' },
   { key: 'reference', header: 'Reference', minWidth: 12, maxWidth: 24, value: (item) => item.ref ?? '' },
   { key: 'mobile1', header: 'Mobile 1', minWidth: 15, maxWidth: 18, value: (item) => item.mobile1 ?? '' },
   { key: 'mobile2', header: 'Mobile 2', minWidth: 15, maxWidth: 18, value: (item) => item.mobile2 ?? '' },
   { key: 'mobile', header: 'Mobile', minWidth: 22, maxWidth: 36, value: (item) => item.mobile ?? '' },
   { key: 'function', header: 'Function', minWidth: 16, maxWidth: 32, value: (item) => item.functionName ?? '' },
   { key: 'noOfPeople', header: 'No. of People', minWidth: 13, maxWidth: 17, value: (item) => item.noOfPeople ?? '' },
-  { key: 'status', header: 'Status', minWidth: 12, maxWidth: 16, value: (item) => item.status },
+  { key: 'status', header: 'Status', minWidth: 12, maxWidth: 16, value: (item) => getPanelStatusLabel(item.status) },
   { key: 'mobile1SendType', header: 'Mobile 1 Send Type', minWidth: 15, maxWidth: 22, value: (item) => formatSendType(item.mobile1SendType) },
   { key: 'mobile2SendType', header: 'Mobile 2 Send Type', minWidth: 15, maxWidth: 22, value: (item) => formatSendType(item.mobile2SendType) },
 ]
@@ -112,10 +113,10 @@ interface StatusStyle {
 }
 
 const STATUS_STYLES: Record<PanelStatus, StatusStyle> = {
-  Invite: { fill: 'FFDCFCE7', color: 'FF166534' },
-  Invited: { fill: 'FFCCFBF1', color: 'FF115E59' },
+  RECP: { fill: 'FFDCFCE7', color: 'FF166534' },
+  Rejected: { fill: 'FFEDE9FE', color: 'FF5B21B6' },
   Pending: { fill: 'FFFEF3C7', color: 'FF92400E' },
-  'Not Required': { fill: 'FFFEE2E2', color: 'FF991B1B' },
+  PTR: { fill: 'FFFEE2E2', color: 'FF991B1B' },
 }
 
 const SEND_TYPE_STYLES: Record<SendType, StatusStyle> = {
@@ -523,11 +524,11 @@ function buildSummarySheet(
   row += 1 // blank spacer row before the summaries
 
   // --- By function ---
-  const byFunction = new Map<string, { invites: number; people: number }>()
+  const byFunction = new Map<string, { recps: number; people: number }>()
   for (const item of items) {
     const name = item.functionName?.trim() || 'No function set'
-    const entry = byFunction.get(name) ?? { invites: 0, people: 0 }
-    entry.invites += 1
+    const entry = byFunction.get(name) ?? { recps: 0, people: 0 }
+    entry.recps += 1
     entry.people += item.noOfPeople ?? 1
     byFunction.set(name, entry)
   }
@@ -540,9 +541,9 @@ function buildSummarySheet(
   )
 
   addSectionTitle('Summary by Function')
-  addTableHeader(['Function', 'Invites', 'People'])
+  addTableHeader(['Function', 'RECPs', 'People'])
   functionRows.forEach(([name, entry], index) => {
-    addDataRow([name, entry.invites, entry.people], { zebra: index % 2 === 1 })
+    addDataRow([name, entry.recps, entry.people], { zebra: index % 2 === 1 })
   })
   addTotalRow(['Total', items.length, totalPeople])
 
@@ -560,7 +561,7 @@ function buildSummarySheet(
   PANEL_STATUSES.forEach((status) => {
     const counts = statusCounts[status]
     const statusStyle = STATUS_STYLES[status]
-    addDataRow([status, counts.records, counts.people], {
+    addDataRow([getPanelStatusLabel(status), counts.records, counts.people], {
       zebra: false,
       bold: true,
       fill: statusStyle.fill,

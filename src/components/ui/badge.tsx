@@ -15,6 +15,7 @@ const badgeVariants = cva(
         pending: 'border-pending/25 bg-pending-soft text-pending',
         'not-required':
           'border-not-required/25 bg-not-required-soft text-not-required',
+        rejected: 'border-rejected/25 bg-rejected-soft text-rejected',
       },
     },
     defaultVariants: {

@@ -1,6 +1,6 @@
 import {
-  BadgeCheck,
   Ban,
+  CircleX,
   Clock3,
   MailCheck,
   type LucideIcon,
@@ -24,15 +24,16 @@ export interface StatusMeta {
 }
 
 export const STATUS_META: Record<PanelStatus, StatusMeta> = {
-  Invite: {
-    icon: MailCheck,
-    swipePanel: 'border-invite/35 bg-invite-soft',
-    swipeLabel: 'text-invite',
-    badge: 'invite',
+  PTR: {
+    icon: Ban,
+    swipePanel: 'border-not-required/35 bg-not-required-soft',
+    swipeLabel: 'text-not-required',
+    badge: 'not-required',
     actionButton:
-      'border-invite/25 bg-invite-soft/70 text-invite hover:border-invite hover:bg-invite hover:text-white dark:hover:text-black',
-    activeCount: 'group-data-[state=active]:bg-invite-soft group-data-[state=active]:text-invite',
-    activeIcon: 'group-data-[state=active]:text-invite',
+      'border-not-required/25 bg-not-required-soft/70 text-not-required hover:border-not-required hover:bg-not-required hover:text-white dark:hover:text-black',
+    activeCount:
+      'group-data-[state=active]:bg-not-required-soft group-data-[state=active]:text-not-required',
+    activeIcon: 'group-data-[state=active]:text-not-required',
   },
   Pending: {
     icon: Clock3,
@@ -41,28 +42,30 @@ export const STATUS_META: Record<PanelStatus, StatusMeta> = {
     badge: 'pending',
     actionButton:
       'border-pending/25 bg-pending-soft/70 text-pending hover:border-pending hover:bg-pending hover:text-white dark:hover:text-black',
-    activeCount: 'group-data-[state=active]:bg-pending-soft group-data-[state=active]:text-pending',
+    activeCount:
+      'group-data-[state=active]:bg-pending-soft group-data-[state=active]:text-pending',
     activeIcon: 'group-data-[state=active]:text-pending',
   },
-  'Not Required': {
-    icon: Ban,
-    swipePanel: 'border-not-required/35 bg-not-required-soft',
-    swipeLabel: 'text-not-required',
-    badge: 'not-required',
-    actionButton:
-      'border-not-required/25 bg-not-required-soft/70 text-not-required hover:border-not-required hover:bg-not-required hover:text-white dark:hover:text-black',
-    activeCount: 'group-data-[state=active]:bg-not-required-soft group-data-[state=active]:text-not-required',
-    activeIcon: 'group-data-[state=active]:text-not-required',
-  },
-  // Read-only tab; reuses the Invite green so no extra colour tokens are needed.
-  Invited: {
-    icon: BadgeCheck,
+  RECP: {
+    icon: MailCheck,
     swipePanel: 'border-invite/35 bg-invite-soft',
     swipeLabel: 'text-invite',
     badge: 'invite',
     actionButton:
       'border-invite/25 bg-invite-soft/70 text-invite hover:border-invite hover:bg-invite hover:text-white dark:hover:text-black',
-    activeCount: 'group-data-[state=active]:bg-invite-soft group-data-[state=active]:text-invite',
+    activeCount:
+      'group-data-[state=active]:bg-invite-soft group-data-[state=active]:text-invite',
     activeIcon: 'group-data-[state=active]:text-invite',
+  },
+  Rejected: {
+    icon: CircleX,
+    swipePanel: 'border-rejected/35 bg-rejected-soft',
+    swipeLabel: 'text-rejected',
+    badge: 'rejected',
+    actionButton:
+      'border-rejected/25 bg-rejected-soft/70 text-rejected hover:border-rejected hover:bg-rejected hover:text-white dark:hover:text-black',
+    activeCount:
+      'group-data-[state=active]:bg-rejected-soft group-data-[state=active]:text-rejected',
+    activeIcon: 'group-data-[state=active]:text-rejected',
   },
 }

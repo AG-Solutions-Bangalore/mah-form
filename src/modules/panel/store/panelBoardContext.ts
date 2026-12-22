@@ -13,10 +13,10 @@ export interface MoveResult {
 
 export interface PanelBoardContextValue {
   items: PanelItem[]
-  /** Finished invites (status Invited); feeds the Invited tab and summary. */
-  invitedItems: PanelItem[]
-  /** Error loading the finished invites list, if any. */
-  invitedError?: string
+  /** Rejected cards (status Rejected); feeds the Rejected tab and summary. */
+  rejectedItems: PanelItem[]
+  /** Error loading the Rejected list, if any. */
+  rejectedError?: string
   /** True until the first load of all four lists has finished. */
   isInitialLoading: boolean
   /** True while a refresh is in flight. */
@@ -25,11 +25,9 @@ export interface PanelBoardContextValue {
   listErrors: Partial<Record<PanelStatus, string>>
   /** Move an item to another status; optional index within the target group. */
   moveItem: (id: PanelId, to: PanelStatus, index?: number) => Promise<MoveResult>
-  /** Save editable invite fields without changing status. */
+  /** Save editable RECP fields without changing status. */
   saveItemData: (id: PanelId, data: PanelEditPayload) => Promise<MoveResult>
-  /** Save fields, mark the record Invited and move it to the Invited tab. */
-  finishInvite: (item: PanelItem, data: PanelEditPayload) => Promise<MoveResult>
-  /** POST a new invite, then reload the lists so it appears with its id. */
+  /** POST a new RECP, then reload the lists so it appears with its id. */
   createInvite: (data: CreateInvitePayload) => Promise<MoveResult>
   /** Re-fetch all lists from the API. */
   refresh: () => Promise<void>

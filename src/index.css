@@ -95,6 +95,8 @@
   --not-required-soft: 0 80% 96%;
   --pending: 30 88% 36%;
   --pending-soft: 40 90% 93%;
+  --rejected: 258 58% 46%;
+  --rejected-soft: 258 80% 95%;
 }
 
 /* Neutral black dark theme (Notion / Vercel style): no blue cast. */
@@ -128,6 +130,8 @@
   --not-required-soft: 0 32% 12%;
   --pending: 38 82% 62%;
   --pending-soft: 35 38% 12%;
+  --rejected: 258 72% 72%;
+  --rejected-soft: 258 32% 14%;
 }
 
 @theme inline {
@@ -160,6 +164,8 @@
   --color-not-required-soft: hsl(var(--not-required-soft));
   --color-pending: hsl(var(--pending));
   --color-pending-soft: hsl(var(--pending-soft));
+  --color-rejected: hsl(var(--rejected));
+  --color-rejected-soft: hsl(var(--rejected-soft));
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
