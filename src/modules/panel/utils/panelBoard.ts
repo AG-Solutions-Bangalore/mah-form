@@ -39,9 +39,9 @@ export function movePanelItem(
  */
 const DUPLICATE_OWNER_PRIORITY: readonly PanelStatus[] = [
   'Pending',
-  'Not Required',
-  'Invite',
-  'Invited',
+  'PTR',
+  'RECP',
+  'Rejected',
 ]
 
 /**

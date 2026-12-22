@@ -6,7 +6,7 @@ import { splitMobileNumbers } from '@/modules/panel/utils/invite'
 
 export interface PanelCardProps {
   item: PanelItem
-  /** When provided, an edit button is shown on the card (Invite tab only). */
+  /** When provided, an edit button is shown on the card (all tabs). */
   onEdit?: (item: PanelItem) => void
 }
 
@@ -29,8 +29,8 @@ export const PanelCard = memo(function PanelCard({
           type="button"
           data-no-swipe
           onClick={() => onEdit(item)}
-          aria-label={`Edit invite for ${item.name}`}
-          title="Edit invite"
+          aria-label={`Edit card for ${item.name}`}
+          title="Edit card"
           className="absolute right-2 top-2 z-10 inline-flex size-7 items-center justify-center rounded-lg border border-border/70 bg-card/90 text-muted-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,scale] duration-200 hover:border-invite/40 hover:bg-invite-soft hover:text-invite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95 sm:right-2.5 sm:top-2.5"
         >
           <Pencil className="size-3.5" aria-hidden="true" />

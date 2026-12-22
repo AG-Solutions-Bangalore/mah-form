@@ -128,7 +128,7 @@ function PanelBoardContent() {
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/70 bg-card/80 px-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur transition-[color,background-color,border-color,translate,scale] duration-200 hover:-translate-y-px hover:border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-95 sm:px-3"
           >
             <Plus className="size-4" aria-hidden="true" />
-            New invite
+            New RECP
           </button>
           <button
             type="button"

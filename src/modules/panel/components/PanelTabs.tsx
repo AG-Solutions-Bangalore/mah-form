@@ -13,6 +13,7 @@ import { usePanelBoard } from '@/modules/panel/hooks'
 import {
   DEFAULT_PANEL_STATUS,
   PANEL_TABS,
+  getPanelStatusLabel,
   isPanelStatus,
   type PanelItem,
   type PanelStatus,
@@ -62,7 +63,7 @@ function writeTabToUrl(status: PanelStatus): void {
   window.history.replaceState(window.history.state, '', url)
 }
 
-/** URL param first, then the saved tab, then Invite. */
+/** URL param first, then the saved tab, then RECP. */
 function resolveInitialTab(): PanelStatus {
   const urlTab = readTabFromUrl()
   if (urlTab) writeStoredTab(urlTab)
@@ -70,9 +71,10 @@ function resolveInitialTab(): PanelStatus {
 }
 
 /**
- * Three visible status tabs (Pending is hidden); Invite is active on first load.
- * The active tab lives in the URL (?tab=Invite) and is mirrored to
+ * Three visible status tabs (Pending is hidden); RECP is active on first
+ * load. The active tab lives in the URL (?tab=RECP) and is mirrored to
  * localStorage, so refreshing or reopening the page keeps the same tab.
+ * Tab values match the API status names (PTR / RECP / Rejected).
  */
 export function PanelTabs({
   onEditCard,
@@ -201,9 +203,11 @@ export function PanelTabs({
                 )}
               />
               <span className="truncate sm:hidden">
-                {tab.shortLabel ?? tab.status}
+                {tab.shortLabel ?? getPanelStatusLabel(tab.status)}
               </span>
-              <span className="hidden truncate sm:inline">{tab.status}</span>
+              <span className="hidden truncate sm:inline">
+                {getPanelStatusLabel(tab.status)}
+              </span>
               {isInitialLoading ? (
                 <span
                   aria-hidden="true"

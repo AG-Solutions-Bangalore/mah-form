@@ -7,7 +7,6 @@ import {
 } from 'react'
 import {
   ArrowLeft,
-  Check,
   ChevronDown,
   Loader2,
   MessageCircle,
@@ -181,17 +180,17 @@ function formatFunctionNames(names: string[]): string {
 }
 
 /**
- * Invite form screen.
+ * RECP (Invite) form screen.
  * - Edit mode (`item` given): loads panel-get-data/{id}, edits invite_name,
  *   title, function_name, no_of_people and the two send types, saves through
- *   panel-update-data/{id} and finishes via panel-update-status/{id} (Invited).
+ *   panel-update-data/{id}. The Finish button is hidden for now.
  * - Create mode (`item` omitted): collects first_name, last_name, ref,
  *   mobile_no_1, mobile_no_2 plus the invite fields and posts to
  *   panel-create-invite.
  */
 export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
   const isCreate = !item
-  const { saveItemData, finishInvite, createInvite } = usePanelBoard()
+  const { saveItemData, createInvite } = usePanelBoard()
 
   const [details, setDetails] = useState<PanelItem | null>(null)
   const [isLoading, setIsLoading] = useState(!isCreate)
@@ -202,9 +201,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
     item ? toFormState(item) : EMPTY_FORM,
   )
   const [attempted, setAttempted] = useState(false)
-  const [saving, setSaving] = useState<'save' | 'finish' | 'create' | null>(
-    null,
-  )
+  const [saving, setSaving] = useState<'save' | 'create' | null>(null)
 
   const [functions, setFunctions] = useState<PanelFunctionOption[] | null>(
     functionsCache,
@@ -323,7 +320,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
       }
     }
     if (!form.inviteName.trim()) {
-      next.inviteName = 'Enter the name to invite.'
+      next.inviteName = 'Enter the RECP name.'
     }
     const people = Number.parseInt(form.noOfPeople, 10)
     if (!Number.isFinite(people) || people < 1) {
@@ -332,12 +329,6 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
     return next
   }, [form, isCreate])
   const isValid = Object.keys(errors).length === 0
-  // Finish needs at least one mobile number on the record (edit mode) or in
-  // the form (create mode). Save stays allowed without a mobile.
-  const hasMobile = isCreate
-    ? Boolean(digitsOnly(form.mobileNo1) || digitsOnly(form.mobileNo2))
-    : sendTargets.length > 0
-  const canFinish = isValid && hasMobile
 
   const selectedFunctions = useMemo(
     () => parseFunctionNames(form.functionName),
@@ -390,11 +381,9 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
   const peopleCount = Math.max(1, Number.parseInt(form.noOfPeople, 10) || 1)
 
   const submit = useCallback(
-    async (mode: 'save' | 'finish' | 'create') => {
+    async (mode: 'save' | 'create') => {
       setAttempted(true)
-      const allowed =
-        mode === 'finish' || mode === 'create' ? canFinish : isValid
-      if (!allowed || saving !== null) return
+      if (!isValid || saving !== null) return
 
       if (mode === 'create') {
         const payload = toCreatePayload(form)
@@ -409,26 +398,15 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
 
       if (!item) return
       const payload = toEditPayload(form)
-      setSaving(mode)
-      const result =
-        mode === 'save'
-          ? await saveItemData(item.id, payload)
-          : await finishInvite(details ?? item, payload)
+      setSaving('save')
+      const result = await saveItemData(item.id, payload)
       setSaving(null)
 
       if (!result.ok) return
-      if (mode === 'save') {
-        toast.success('Invite details saved')
-        return
-      }
-      toast.success(`${payload.inviteName} marked as Invited`)
-      onBack()
+      toast.success('RECP details saved')
     },
     [
       createInvite,
-      canFinish,
-      details,
-      finishInvite,
       form,
       isValid,
       item,
@@ -438,7 +416,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
     ],
   )
 
-  const heading = isCreate ? 'New invite' : item.name
+  const heading = isCreate ? 'New RECP' : item.name
 
   return (
     <main className="relative mx-auto min-h-dvh w-full max-w-xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
@@ -459,7 +437,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
         </button>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            Invite
+            RECP
           </p>
           <h1 className="truncate text-base font-semibold leading-tight text-foreground">
             {heading}
@@ -478,7 +456,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
             <TriangleAlert className="size-5" aria-hidden="true" />
           </span>
           <p className="mt-3 text-sm font-semibold text-foreground">
-            Couldn't load this invite
+            Couldn't load this RECP
           </p>
           <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
             {detailsError}
@@ -498,7 +476,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
         <Card className="animate-card-in overflow-hidden">
           <div className="space-y-4 px-4 py-4 sm:px-5">
             <Field
-              label="Invite name"
+              label="RECP name"
               htmlFor="invite-name"
               error={attempted ? errors.inviteName : undefined}
             >
@@ -511,7 +489,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                     inviteName: event.target.value,
                   }))
                 }}
-                placeholder="Name to invite"
+                placeholder="Name for RECP"
                 autoComplete="name"
                 className={FIELD_CLASS}
               />
@@ -720,16 +698,9 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                   Mobile numbers
                 </p>
                 {sendTargets.length === 0 ? (
-                  <div className="space-y-1.5">
-                    <p className="rounded-xl border border-dashed border-input bg-muted/20 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
-                      This record has no mobile number.
-                    </p>
-                    {attempted && !hasMobile && (
-                      <p className="text-[11px] leading-relaxed text-destructive">
-                        Mobile 1 or Mobile 2 is required to finish.
-                      </p>
-                    )}
-                  </div>
+                  <p className="rounded-xl border border-dashed border-input bg-muted/20 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
+                    This record has no mobile number.
+                  </p>
                 ) : (
                   sendTargets.map(({ slot, mobile }) => {
                     const triggerSend = (type: SendType) => {
@@ -851,44 +822,26 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                   ) : (
                     <Plus className="size-3.5" aria-hidden="true" />
                   )}
-                  Create invite
+                  Create RECP
                 </Button>
               ) : (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => void submit('save')}
-                    disabled={saving !== null}
-                    className="h-9 flex-1 gap-1.5 rounded-xl px-3 text-xs sm:flex-none"
-                  >
-                    {saving === 'save' ? (
-                      <Loader2
-                        className="size-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Save className="size-3.5" aria-hidden="true" />
-                    )}
-                    Save
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => void submit('finish')}
-                    disabled={saving !== null}
-                    className="h-9 flex-1 gap-1.5 rounded-xl px-3 text-xs sm:flex-none"
-                  >
-                    {saving === 'finish' ? (
-                      <Loader2
-                        className="size-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Check className="size-3.5" aria-hidden="true" />
-                    )}
-                    Finish
-                  </Button>
-                </>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void submit('save')}
+                  disabled={saving !== null}
+                  className="h-9 flex-1 gap-1.5 rounded-xl px-3 text-xs sm:flex-none"
+                >
+                  {saving === 'save' ? (
+                    <Loader2
+                      className="size-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Save className="size-3.5" aria-hidden="true" />
+                  )}
+                  Save
+                </Button>
               )}
             </div>
           </div>
@@ -933,7 +886,7 @@ function Field({
 
 function EditSkeleton() {
   return (
-    <Card className="overflow-hidden" aria-busy="true" aria-label="Loading invite">
+    <Card className="overflow-hidden" aria-busy="true" aria-label="Loading RECP">
       <div className="space-y-4 px-4 py-4 sm:px-5">
         <div className="space-y-1.5">
           <Skeleton className="h-3 w-20" />
@@ -960,7 +913,6 @@ function EditSkeleton() {
         </div>
       </div>
       <div className="flex justify-end gap-2 border-t border-border/70 bg-muted/30 px-4 py-3 sm:px-5">
-        <Skeleton className="h-9 w-20 rounded-xl" />
         <Skeleton className="h-9 w-20 rounded-xl" />
       </div>
     </Card>

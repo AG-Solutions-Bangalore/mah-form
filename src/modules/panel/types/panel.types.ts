@@ -1,18 +1,22 @@
-export const PANEL_STATUSES = [
-  'Not Required',
-  'Pending',
-  'Invite',
-  'Invited',
-] as const
+/** Status values used by the API (list paths and panel-update-status). */
+export const PANEL_STATUSES = ['PTR', 'Pending', 'RECP', 'Rejected'] as const
 
 export type PanelStatus = (typeof PANEL_STATUSES)[number]
 
-/**
- * Status the API stores once an invite is finished. It is also the fourth,
- * read-only board tab (GET panel-pending-list/Invited) and feeds the
- * "people going" summary.
- */
-export const INVITED_PANEL_STATUS = 'Invited' as const
+/** Visible label for each status (same as the backend value). */
+export const PANEL_STATUS_LABELS: Record<PanelStatus, string> = {
+  PTR: 'PTR',
+  Pending: 'Pending',
+  RECP: 'RECP',
+  Rejected: 'Rejected',
+}
+
+export function getPanelStatusLabel(status: PanelStatus): string {
+  return PANEL_STATUS_LABELS[status]
+}
+
+/** Status of the last board tab (GET panel-pending-list/Rejected). */
+export const REJECTED_PANEL_STATUS = 'Rejected' as const
 
 /** Every status value accepted by panel-update-status/{id}. */
 export type PanelApiStatus = PanelStatus
@@ -24,7 +28,7 @@ export type SendType = 'whatsapp' | 'call'
 export const INVITE_TITLE_OPTIONS = ['Mr', 'Mrs', 'Smt', 'Shri'] as const
 
 /** Tab that is active when the page loads. */
-export const DEFAULT_PANEL_STATUS: PanelStatus = 'Invite'
+export const DEFAULT_PANEL_STATUS: PanelStatus = 'RECP'
 
 export type SwipeDirection = 'left' | 'right'
 
@@ -104,13 +108,13 @@ export interface PanelTabDefinition {
   emptyHint: string
 }
 
-/** Tabs in display order. Invite is listed third but opened by default. */
+/** Tabs in display order. RECP is listed third but opened by default. */
 export const PANEL_TABS: readonly PanelTabDefinition[] = [
   {
-    status: 'Not Required',
-    shortLabel: 'Not Req.',
-    emptyTitle: 'Nothing marked Not Required',
-    emptyHint: 'Cards you set aside as Not Required will show up here.',
+    status: 'PTR',
+    shortLabel: 'PTR',
+    emptyTitle: 'Nothing marked PTR',
+    emptyHint: 'Cards you set aside as PTR will show up here.',
   },
   {
     status: 'Pending',
@@ -118,36 +122,37 @@ export const PANEL_TABS: readonly PanelTabDefinition[] = [
     emptyHint: 'New requests waiting for a decision will show up here.',
   },
   {
-    status: 'Invite',
-    emptyTitle: 'No invites yet',
-    emptyHint: 'Cards you invite from Pending or Not Required will show up here.',
+    status: 'RECP',
+    shortLabel: 'RECP',
+    emptyTitle: 'No RECP yet',
+    emptyHint: 'Cards you move to RECP from Pending, PTR or Rejected will show up here.',
   },
   {
-    status: 'Invited',
-    emptyTitle: 'No finished invites yet',
-    emptyHint: 'Invites you finish will show up here.',
+    status: 'Rejected',
+    shortLabel: 'Rejected',
+    emptyTitle: 'No rejected cards yet',
+    emptyHint: 'Rejected cards will show up here.',
   },
 ]
 
 /**
  * Swipe rules:
- * - Pending: right -> Invite, left -> Not Required
- * - Not Required: either direction -> Invite
- * - Invite: either direction -> Not Required
- * - Invited: read-only, no swipe targets
+ * - Pending: right -> RECP, left -> PTR
+ * - PTR: either direction -> RECP
+ * - RECP: either direction -> PTR
+ * - Rejected: right -> RECP, left -> PTR
  */
 export function getSwipeTarget(
   currentStatus: PanelStatus,
   direction: SwipeDirection,
 ): PanelStatus | null {
-  if (currentStatus === 'Invited') return null
-  if (currentStatus === 'Pending') {
-    return direction === 'right' ? 'Invite' : 'Not Required'
+  if (currentStatus === 'Pending' || currentStatus === 'Rejected') {
+    return direction === 'right' ? 'RECP' : 'PTR'
   }
-  if (currentStatus === 'Not Required') {
-    return 'Invite'
+  if (currentStatus === 'PTR') {
+    return 'RECP'
   }
-  return 'Not Required'
+  return 'PTR'
 }
 
 export function isPanelStatus(value: unknown): value is PanelStatus {

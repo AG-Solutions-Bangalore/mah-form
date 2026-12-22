@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { usePanelBoard, useWindowVirtualList } from '@/modules/panel/hooks'
 import {
   PANEL_TABS,
+  getPanelStatusLabel,
   getSwipeTarget,
   type PanelItem,
   type PanelStatus,
@@ -37,7 +38,7 @@ export function PanelList({
   onClearSearch,
 }: {
   status: PanelStatus
-  /** Opens the invite editor; only wired on Invite tab cards. */
+  /** Opens the card editor; wired on every tab's cards. */
   onEditCard?: (item: PanelItem) => void
   /** Ids that match the active search; null means no search is active. */
   matchedIds?: ReadonlySet<string> | null
@@ -48,6 +49,7 @@ export function PanelList({
   const { items, isInitialLoading, isRefreshing, listErrors, moveItem, refresh } =
     usePanelBoard()
 
+  const statusLabel = getPanelStatusLabel(status)
   const tab = PANEL_TABS.find((definition) => definition.status === status)
   const list = useMemo(() => {
     const byStatus = items.filter((item) => item.status === status)
@@ -100,7 +102,7 @@ export function PanelList({
     void pending.then((result) => {
       if (!result.ok) return
       const firstName = item.firstName
-      toast.success(`${firstName} moved to ${to}`, {
+      toast.success(`${firstName} moved to ${getPanelStatusLabel(to)}`, {
         description:
           listErrors[to] !== undefined
             ? 'Status saved on the server. The target list could not be refreshed, so it stays here for this session.'
@@ -129,8 +131,8 @@ export function PanelList({
             aria-hidden="true"
           />
           <p>
-            Showing moves from this session only — the {status} list endpoint
-            is unavailable (404).
+            Showing moves from this session only — the {statusLabel} list
+            endpoint is unavailable (404).
           </p>
         </div>
       )}
@@ -138,7 +140,7 @@ export function PanelList({
       {isInitialLoading ? (
         <div
           className="space-y-2.5"
-          aria-label={`Loading ${status} panels`}
+          aria-label={`Loading ${statusLabel} panels`}
           aria-busy="true"
         >
           {[0, 1, 2, 3, 4].map((key) => (
@@ -168,7 +170,7 @@ export function PanelList({
             <TriangleAlert className="size-5" aria-hidden="true" />
           </span>
           <p className="mt-3 text-sm font-semibold text-foreground">
-            Couldn't load the {status} list
+            Couldn't load the {statusLabel} list
           </p>
           <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
             {listError}
@@ -198,8 +200,8 @@ export function PanelList({
               No matches for &ldquo;{searchTerm}&rdquo;
             </p>
             <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              No {status} cards match. The other tabs show their match counts
-              above.
+              No {statusLabel} cards match. The other tabs show their match
+              counts above.
             </p>
             {onClearSearch && (
               <Button
@@ -219,7 +221,7 @@ export function PanelList({
               <Inbox className="size-5" aria-hidden="true" />
             </span>
             <p className="mt-3 text-sm font-semibold text-foreground">
-              {tab?.emptyTitle ?? `No ${status} panels`}
+              {tab?.emptyTitle ?? `No ${statusLabel} panels`}
             </p>
             <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
               {tab?.emptyHint ?? 'Move a card here from another tab.'}
@@ -231,7 +233,7 @@ export function PanelList({
           ref={listRef}
           className="relative"
           style={{ height: totalSize }}
-          aria-label={`${status} panels`}
+          aria-label={`${statusLabel} panels`}
         >
           {list.slice(range.start, range.end).map((item, offset) => {
             const index = range.start + offset
@@ -253,16 +255,13 @@ export function PanelList({
                     ? `${index * 45}ms`
                     : undefined,
                 }}
-                ariaLabel={`${item.name}, status ${status}`}
+                ariaLabel={`${item.name}, status ${statusLabel}`}
                 leftTarget={leftTarget}
                 rightTarget={rightTarget}
                 disabled={isReadOnly}
                 onSwipe={(direction) => handleSwipe(item, direction)}
               >
-                <PanelCard
-                  item={item}
-                  onEdit={status === 'Invite' ? onEditCard : undefined}
-                />
+                <PanelCard item={item} onEdit={onEditCard} />
               </SwipeableCard>
             )
           })}

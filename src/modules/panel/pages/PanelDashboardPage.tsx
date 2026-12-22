@@ -31,7 +31,11 @@ import {
 import { cn } from '@/lib/utils'
 import { STATUS_META } from '@/modules/panel/components/statusMeta'
 import { usePanelBoard, useWindowVirtualList } from '@/modules/panel/hooks'
-import type { PanelItem, SendType } from '@/modules/panel/types'
+import {
+  getPanelStatusLabel,
+  type PanelItem,
+  type SendType,
+} from '@/modules/panel/types'
 import {
   DEFAULT_EXPORT_COLUMNS,
   EXPORT_COLUMNS,
@@ -169,7 +173,7 @@ function namePartsFor(
     item.inviteName !== displayName &&
     item.inviteName !== item.name
   ) {
-    subline = `Invite: ${item.inviteName}`
+    subline = `RECP: ${item.inviteName}`
   } else if (isSelected('reference') && item.ref) {
     subline = `Ref: ${item.ref}`
   } else if (
@@ -203,14 +207,14 @@ function mobilePartsFor(
 }
 
 /**
- * Only Invite and Invited records are shown on the dashboard and exported.
- * Not Required / Pending records are never part of the download.
+ * Only RECP and Rejected records are shown on the dashboard and exported.
+ * PTR / Pending records are never part of the download.
  */
 const EXPORTABLE_STATUSES: ReadonlySet<PanelItem['status']> = new Set([
-  'Invite',
-  'Invited',
+  'RECP',
+  'Rejected',
 ])
-const EXPORTABLE_STATUS_LABEL = 'Invite & Invited'
+const EXPORTABLE_STATUS_LABEL = 'RECP & Rejected'
 
 /** Empty function names are grouped under the same label the dropdown shows. */
 function functionLabel(item: PanelItem): string {
@@ -281,7 +285,7 @@ export function PanelDashboardPage({ onBack }: { onBack: () => void }) {
   const isColumnSelected = (key: ExportColumnKey) =>
     selectedColumns.includes(key)
 
-  // Downloadable dataset: Invite + Invited only. Everything on this screen
+  // Downloadable dataset: RECP + Rejected only. Everything on this screen
   // (dropdown options, stats, table and export) works from this base.
   const exportableItems = useMemo(
     () => items.filter((item) => EXPORTABLE_STATUSES.has(item.status)),
@@ -356,7 +360,7 @@ export function PanelDashboardPage({ onBack }: { onBack: () => void }) {
     if (exportItems.length === 0) {
       toast.info(
         exportableItems.length === 0
-          ? 'No Invite or Invited records available to export'
+          ? 'No RECP or Rejected records available to export'
           : 'No records match the current filter',
       )
       return
@@ -381,7 +385,7 @@ export function PanelDashboardPage({ onBack }: { onBack: () => void }) {
       focusSlug,
     )
     try {
-      // Only Invite + Invited records ever reach the workbook; with a function
+      // Only RECP + Rejected records ever reach the workbook; with a function
       // filter -> only the matching subset.
       exportPanelsToExcel(exportItems, fileName, {
         totalAvailable: exportableItems.length,
@@ -463,15 +467,15 @@ export function PanelDashboardPage({ onBack }: { onBack: () => void }) {
           value={filtered.length}
           hint={
             hasActiveFilters
-              ? `of ${exportableItems.length} Invite & Invited`
-              : 'Invite & Invited only'
+              ? `of ${exportableItems.length} RECP & Rejected`
+              : 'RECP & Rejected only'
           }
         />
         <StatCard
           icon={Users}
           label="People"
           value={totalPeople}
-          hint="sum of invite size"
+          hint="sum of RECP size"
         />
         <StatCard
           icon={Users}
@@ -551,8 +555,8 @@ export function PanelDashboardPage({ onBack }: { onBack: () => void }) {
             {' · '}
             <span className="font-medium text-foreground">
               {hasActiveFilters
-                ? 'Export uses filtered Invite & Invited data'
-                : 'Export uses all Invite & Invited data'}
+                ? 'Export uses filtered RECP & Rejected data'
+                : 'Export uses all RECP & Rejected data'}
             </span>
             {!allColumnsSelected && (
               <>
@@ -642,7 +646,7 @@ export function PanelDashboardPage({ onBack }: { onBack: () => void }) {
         ) : filtered.length === 0 ? (
           <p className="px-4 py-8 text-center text-xs text-muted-foreground sm:px-5">
             {exportableItems.length === 0
-              ? 'No Invite or Invited records available to export.'
+              ? 'No RECP or Rejected records available to export.'
               : 'No records match this filter. Try another function.'}
           </p>
         ) : uiColumns.length === 0 ? (
@@ -769,7 +773,7 @@ export function PanelDashboardPage({ onBack }: { onBack: () => void }) {
                             variant={STATUS_META[item.status].badge}
                             className="ml-auto shrink-0"
                           >
-                            {item.status}
+                            {getPanelStatusLabel(item.status)}
                           </Badge>
                         )}
                       </div>
@@ -860,7 +864,7 @@ export function PanelDashboardPage({ onBack }: { onBack: () => void }) {
                             variant={STATUS_META[item.status].badge}
                             className="whitespace-nowrap"
                           >
-                            {item.status}
+                            {getPanelStatusLabel(item.status)}
                           </Badge>
                         </div>
                       )}
