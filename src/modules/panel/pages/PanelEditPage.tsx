@@ -854,7 +854,7 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                     ) : (
                       <CircleX className="size-3.5" aria-hidden="true" />
                     )}
-                    Rejected
+                    Reject
                   </Button>
                   <Button
                     type="button"
