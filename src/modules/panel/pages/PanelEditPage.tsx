@@ -8,6 +8,7 @@ import {
 import {
   ArrowLeft,
   ChevronDown,
+  CircleX,
   Loader2,
   MessageCircle,
   Minus,
@@ -190,7 +191,7 @@ function formatFunctionNames(names: string[]): string {
  */
 export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
   const isCreate = !item
-  const { saveItemData, createInvite } = usePanelBoard()
+  const { saveItemData, createInvite, moveItem } = usePanelBoard()
 
   const [details, setDetails] = useState<PanelItem | null>(null)
   const [isLoading, setIsLoading] = useState(!isCreate)
@@ -201,7 +202,9 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
     item ? toFormState(item) : EMPTY_FORM,
   )
   const [attempted, setAttempted] = useState(false)
-  const [saving, setSaving] = useState<'save' | 'create' | null>(null)
+  const [saving, setSaving] = useState<'save' | 'create' | 'reject' | null>(
+    null,
+  )
 
   const [functions, setFunctions] = useState<PanelFunctionOption[] | null>(
     functionsCache,
@@ -415,6 +418,16 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
       saving,
     ],
   )
+
+  const rejectItem = useCallback(async () => {
+    if (!item || saving !== null) return
+    setSaving('reject')
+    const result = await moveItem(item.id, 'Rejected')
+    setSaving(null)
+    if (!result.ok) return
+    toast.success(`${item.name} marked Rejected`)
+    onBack()
+  }, [item, moveItem, onBack, saving])
 
   const heading = isCreate ? 'New RECP' : item.name
 
@@ -825,23 +838,42 @@ export function PanelEditPage({ item, onBack }: PanelEditPageProps) {
                   Create RECP
                 </Button>
               ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void submit('save')}
-                  disabled={saving !== null}
-                  className="h-9 flex-1 gap-1.5 rounded-xl px-3 text-xs sm:flex-none"
-                >
-                  {saving === 'save' ? (
-                    <Loader2
-                      className="size-3.5 animate-spin"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Save className="size-3.5" aria-hidden="true" />
-                  )}
-                  Save
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void rejectItem()}
+                    disabled={saving !== null}
+                    className="h-9 flex-1 gap-1.5 rounded-xl border-rejected/25 bg-rejected-soft/70 px-3 text-xs text-rejected hover:border-rejected hover:bg-rejected hover:text-white dark:hover:text-black sm:flex-none"
+                  >
+                    {saving === 'reject' ? (
+                      <Loader2
+                        className="size-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <CircleX className="size-3.5" aria-hidden="true" />
+                    )}
+                    Rejected
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void submit('save')}
+                    disabled={saving !== null}
+                    className="h-9 flex-1 gap-1.5 rounded-xl px-3 text-xs sm:flex-none"
+                  >
+                    {saving === 'save' ? (
+                      <Loader2
+                        className="size-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Save className="size-3.5" aria-hidden="true" />
+                    )}
+                    Save
+                  </Button>
+                </>
               )}
             </div>
           </div>
