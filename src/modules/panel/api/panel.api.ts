@@ -387,7 +387,7 @@ export async function fetchPanelFunctions(
     })
   }
 
-  return options.sort((a, b) => a.name.localeCompare(b.name))
+  return options
 }
 
 /** PUT panel-update-data/{id} — saves the editable invite fields. */
